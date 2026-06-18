@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Experiencia Paralelo</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="hero">
+          <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
+          <h1>Experiencia Paralelo</h1>
+          <p>Tu comportamiento se convierte en una obra abstracta única.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="panel" id="intro-panel">
+          <p>En lugar de dibujar, la obra emerge de tu movimiento y ritmo.</p>
+          <button id="startButton" class="primary">Comenzar</button>
+        </section>
+
+        <section class="panel hidden" id="capture-panel">
+          <p id="capture-status">Preparando captura…</p>
+          <div class="meter">
+            <div class="meter-fill" id="capture-fill"></div>
+          </div>
+          <p>Tiempo restante: <span id="capture-time">30</span>s</p>
+        </section>
+
+        <section class="panel hidden" id="processing-panel">
+          <p>Analizando comportamiento...</p>
+        </section>
+
+        <section class="panel hidden" id="result-panel">
+          <div class="canvas-wrapper">
+            <canvas id="artCanvas" width="1000" height="800"></canvas>
+          </div>
+          <div class="controls">
+            <button id="downloadPng" class="secondary">Descargar PNG</button>
+            <button id="downloadSvg" class="secondary">Descargar SVG</button>
+            <button id="restartButton" class="ghost">Nueva sesión</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
