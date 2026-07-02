@@ -47,7 +47,7 @@
       <div class="hero">
         <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
         <h1>Experiencia Paralelo</h1>
-        <p>Obra generada a partir de tus 4 experiencias</p>
+        <p>Obra generada a partir de tu experiencia</p>
       </div>
     </header>
 
@@ -72,7 +72,7 @@
 
   <script type="module">
     import { fitCanvasToViewportExport } from './src/ui.js';
-    import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './src/behaviorAnalysis.js';
+    import { mulberry32 } from './src/behaviorAnalysis.js';
     import { generatePalette, generateComposition } from './src/compositionService.js';
     import { renderComposition, animateBuildComposition } from './src/renderService.js';
     import { downloadPNG, downloadSVG } from './src/downloadService.js';
@@ -101,57 +101,6 @@
       resultPanel.classList.remove('hidden');
     }
 
-    function loadAllExperienciaData() {
-      const datasets = [];
-      for (let i = 0; i < 4; i++) {
-        const raw = localStorage.getItem('experiencia_' + i + '_data');
-        if (raw) {
-          datasets.push(JSON.parse(raw));
-        }
-      }
-      return datasets;
-    }
-
-    function combineDatasets(datasets) {
-      let combinedMouseEvents = [];
-      let maxTimestamp = 0;
-
-      for (const d of datasets) {
-        const events = (d.mouseEvents || []).map(function (e) {
-          return {
-            x: e.x,
-            y: e.y,
-            timestamp: e.timestamp + maxTimestamp
-          };
-        });
-        combinedMouseEvents = combinedMouseEvents.concat(events);
-        if (events.length > 0) {
-          maxTimestamp = events[events.length - 1].timestamp + 100;
-        }
-      }
-
-      let combinedKeyEvents = [];
-      maxTimestamp = 0;
-      for (const d of datasets) {
-        const events = (d.keyEvents || []).map(function (e) {
-          return {
-            key: e.key,
-            keyType: e.keyType,
-            timestamp: e.timestamp + maxTimestamp
-          };
-        });
-        combinedKeyEvents = combinedKeyEvents.concat(events);
-        if (events.length > 0) {
-          maxTimestamp = events[events.length - 1].timestamp + 100;
-        }
-      }
-
-      return {
-        mouseEvents: combinedMouseEvents,
-        keyEvents: combinedKeyEvents
-      };
-    }
-
     function clearExperienceStorage() {
       for (let i = 0; i < 4; i++) {
         localStorage.removeItem('experiencia_' + i + '_data');
@@ -162,20 +111,31 @@
     async function generateCombinedArt() {
       showProcessing();
 
-      const datasets = loadAllExperienciaData();
-      if (datasets.length < 4) {
-        processingPanel.innerHTML = '<p style="color:rgba(255,255,255,0.5)">No se encontraron datos de las 4 experiencias. <a href="index.html" style="color:#00adc8">Volver al inicio</a></p>';
-        return;
-      }
+      const seed = await (async function () {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(Math.random().toString());
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.reduce((acc, b) => (acc * 256 + b) % 2147483647, 0);
+      })();
 
-      const combinedData = combineDatasets(datasets);
-
-      const features = analyzeBehavior(combinedData);
-      const profile = computeBehaviorProfile(features);
-      const seed = await computeSeed(profile);
       const rng = mulberry32(seed);
+
+      const profile = {
+        energy: rng(),
+        stability: rng(),
+        impulsiveness: rng(),
+        exploration: rng()
+      };
+
       const palette = generatePalette(profile);
-      const composition = generateComposition(combinedData, features, profile, rng, palette, canvas.width, canvas.height);
+
+      const dummyData = {
+        mouseEvents: [],
+        keyEvents: []
+      };
+
+      const composition = generateComposition(dummyData, {}, profile, rng, palette, canvas.width, canvas.height);
 
       currentComposition = composition;
       currentMetadata = { seed, profile };
@@ -202,7 +162,7 @@
     downloadPngBtn.addEventListener('click', downloadPng);
     downloadSvgBtn.addEventListener('click', downloadSvg);
     restartBtn.addEventListener('click', function () {
-      window.location.href = 'index.html';
+      window.location.href = 'index.html?carousel=true';
     });
 
     generateCombinedArt();

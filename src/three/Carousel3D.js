@@ -84,6 +84,7 @@ export class Carousel3D {
       uniform vec3 uBorderColor;
       uniform float uBorderSize;
       uniform vec3 uBgColor;
+      uniform float uDesaturate;
 
       varying vec2 vUv;
 
@@ -102,6 +103,8 @@ export class Carousel3D {
           gl_FragColor = vec4(uBgColor, 1.0);
         } else {
           vec4 col = texture2D(uTexture, clamp(mappedUv, 0.0, 1.0));
+          float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
+          col.rgb = mix(col.rgb, vec3(gray), uDesaturate);
           gl_FragColor = col;
         }
       }
@@ -111,7 +114,7 @@ export class Carousel3D {
       const angle = i * angleStep;
       const t = count > 1 ? i / (count - 1) : 0.5;
       const spiralRadius = this.radius * (1 - t * 0.35);
-      const yPos = -1.5 + t * 3.0;
+      const yPos = -2.5 + t * 5.0;
 
       const x = spiralRadius * Math.sin(angle);
       const z = spiralRadius * Math.cos(angle);
@@ -123,6 +126,7 @@ export class Carousel3D {
         uBorderColor: { value: new THREE.Color(PARALELO_COLORS[0]) },
         uBorderSize: { value: 0.04 },
         uBgColor: { value: new THREE.Color(0x1a1a2e) },
+        uDesaturate: { value: 0.0 },
       };
 
       const material = new THREE.ShaderMaterial({
@@ -144,6 +148,8 @@ export class Carousel3D {
         baseY: yPos,
         baseRadius: spiralRadius,
         borderColorUniform: uniforms.uBorderColor,
+        desaturateUniform: uniforms.uDesaturate,
+        completed: false,
       };
 
       this.group.add(card);
@@ -192,19 +198,34 @@ export class Carousel3D {
       const r = data.baseRadius + Math.sin(cardAngle * 0.3 + elapsed * 0.2) * 0.06;
       card.position.x = r * Math.sin(cardAngle);
       card.position.z = r * Math.cos(cardAngle);
-      card.position.y = data.baseY + Math.sin(cardAngle * 0.5 + elapsed * 0.15) * 0.06;
+      card.position.y = data.baseY + Math.sin(cardAngle) * 0.6;
       card.rotation.y = -cardAngle;
 
       const colorUniform = card.userData.borderColorUniform;
       if (colorUniform) {
-        const t = (elapsed * 0.4 + i * 0.33) % 3;
-        const idxA = Math.floor(t);
-        const idxB = (idxA + 1) % 3;
-        const frac = t - idxA;
-        this._colorA.setHex(PARALELO_COLORS[idxA]);
-        this._colorB.setHex(PARALELO_COLORS[idxB]);
-        this._colorA.lerp(this._colorB, frac);
-        colorUniform.value.copy(this._colorA);
+        if (data.completed) {
+          colorUniform.value.setHex(0x444466);
+        } else {
+          const t = (elapsed * 0.4 + i * 0.33) % 3;
+          const idxA = Math.floor(t);
+          const idxB = (idxA + 1) % 3;
+          const frac = t - idxA;
+          this._colorA.setHex(PARALELO_COLORS[idxA]);
+          this._colorB.setHex(PARALELO_COLORS[idxB]);
+          this._colorA.lerp(this._colorB, frac);
+          colorUniform.value.copy(this._colorA);
+        }
+      }
+    }
+  }
+
+  applyCompletionState() {
+    for (const card of this.cards) {
+      const idx = card.userData.index;
+      const completed = localStorage.getItem('experiencia_' + idx + '_complete') === 'true';
+      card.userData.completed = completed;
+      if (card.userData.desaturateUniform) {
+        card.userData.desaturateUniform.value = completed ? 0.85 : 0.0;
       }
     }
   }

@@ -18,6 +18,13 @@ export class MenuCarousel {
     this._onWheel = (e) => this._handleWheel(e);
     this._onScroll = () => this._handleScroll();
 
+    const finalizarBtn = document.getElementById('finalizarBtn');
+    if (finalizarBtn) {
+      finalizarBtn.addEventListener('click', () => {
+        window.location.href = 'obra-completa.html';
+      });
+    }
+
     if (this.section) {
       this.section.classList.add('hidden');
     }
@@ -109,6 +116,9 @@ export class MenuCarousel {
       }
     }
 
+    this._updateFinalizarBtn();
+    this.experience?.carousel.applyCompletionState();
+
     this.experience?.carousel.resetRotation();
     this.experience?.start();
     this._attachHandlers();
@@ -120,6 +130,15 @@ export class MenuCarousel {
       }
       this.bgVideo.play().catch(() => {});
     }
+  }
+
+  _updateFinalizarBtn() {
+    const btn = document.getElementById('finalizarBtn');
+    if (!btn) return;
+    const allDone = [0, 1].every(i =>
+      localStorage.getItem('experiencia_' + i + '_complete') === 'true'
+    );
+    btn.classList.toggle('hidden', !allDone);
   }
 
   hide() {
@@ -144,7 +163,7 @@ export class MenuCarousel {
 
   _onCarouselClick(index) {
     if (index === 3) {
-      window.location.href = 'burbujas.html';
+      window.location.href = 'experiencia1.html';
     } else {
       window.location.href = `demo.html?artwork=${index}`;
     }

@@ -25,6 +25,19 @@ const artworkUrls = [
 ];
 
 const isImmersiveExperience = !!document.getElementById('menu-carousel-section');
+const isCarouselMode = new URLSearchParams(window.location.search).has('carousel');
+
+if (isImmersiveExperience && !isCarouselMode) {
+  for (let i = 0; i < 4; i++) {
+    localStorage.removeItem('experiencia_' + i + '_data');
+    localStorage.removeItem('experiencia_' + i + '_complete');
+  }
+  localStorage.removeItem('experiencias_all_complete');
+
+  for (let i = 0; i <= 1; i++) {
+    localStorage.setItem('experiencia_' + i + '_complete', 'true');
+  }
+}
 
 function initializeApp() {
   if (isImmersiveExperience) {
@@ -77,8 +90,16 @@ function setupImmersiveApp() {
     }
   });
 
-  setupIntroVideo();
   menuCarousel = new MenuCarousel(artworkUrls);
+
+  if (isCarouselMode) {
+    if (introOverlay) introOverlay.classList.add('ended');
+    if (mainApp) mainApp.classList.add('hidden');
+    menuCarousel.show();
+    return;
+  }
+
+  setupIntroVideo();
 
   document.addEventListener('carousel-start', startCaptureFromCarousel);
 }
@@ -174,7 +195,7 @@ function saveExperienciaData(data) {
   try {
     localStorage.setItem('experiencia_' + idx + '_data', JSON.stringify(expData));
     localStorage.setItem('experiencia_' + idx + '_complete', 'true');
-    const allDone = [0, 1, 2, 3].every(i =>
+    const allDone = [0, 1].every(i =>
       localStorage.getItem('experiencia_' + i + '_complete') === 'true'
     );
     if (allDone) {

@@ -10,6 +10,7 @@ export default defineConfig({
         demo: resolve(__dirname, 'demo.html'),
         burbujas: resolve(__dirname, 'burbujas.html'),
         obraCompleta: resolve(__dirname, 'obra-completa.html'),
+        experiencia1: resolve(__dirname, 'experiencia1.html'),
       },
     },
   },
