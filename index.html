@@ -7,7 +7,15 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div class="app">
+    <div id="fullscreen-intro" class="fullscreen-overlay">
+      <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
+      <div class="fullscreen-prompt">
+        <div class="play-icon">▶</div>
+        <p>Haz click para comenzar</p>
+      </div>
+    </div>
+
+    <div class="app" id="main-app">
       <header>
         <div class="hero">
           <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
@@ -45,6 +53,41 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <div id="menu-carousel-section" class="menu-carousel-section hidden">
+      <canvas id="neon-tree-canvas" class="neon-tree-canvas"></canvas>
+
+      <div class="menu-background">
+        <div class="menu-gradient-spot menu-spot-1"></div>
+        <div class="menu-gradient-spot menu-spot-2"></div>
+        <div class="menu-gradient-spot menu-spot-3"></div>
+        <video id="menu-background-video" class="menu-background-video" muted loop playsinline preload="auto"></video>
+      </div>
+
+      <div class="menu-scroll-container">
+        <section class="menu-section menu-logo-section">
+          <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="menu-logo" />
+          <h1 class="menu-title">Experiencia Paralelo</h1>
+        </section>
+
+        <section class="menu-section menu-carousel-section-inner" id="menuCarouselSectionInner">
+          <div class="carousel-3d-wrapper">
+            <div class="carousel-3d">
+              <div class="carousel-item" data-index="0"></div>
+              <div class="carousel-item" data-index="1"></div>
+              <div class="carousel-item" data-index="2"></div>
+              <div class="carousel-item" data-index="3"></div>
+            </div>
+          </div>
+
+          <div class="menu-scroll-indicator">Desplázate para explorar las obras</div>
+        </section>
+
+        <section class="menu-section menu-bottom-section">
+          <div class="menu-bottom-space"></div>
+        </section>
+      </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

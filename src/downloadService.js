@@ -1,4 +1,5 @@
 import { escapeXml } from './utils.js';
+import { provenanceConfig } from './provenanceService.js';
 
 export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
   const outW = targetWidth || canvas.width;
@@ -34,9 +35,14 @@ function triggerDownload(url, filename) {
 }
 
 function generateSVG(composition, metadata, outputWidth, outputHeight) {
-  const { width, height, palette, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail } = composition;
+  const { width, height, palette, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail, originMarker } = composition;
   const xmlns = 'http://www.w3.org/2000/svg';
-  const meta = JSON.stringify({ seed: metadata.seed, ...metadata.profile }, null, 2);
+  const meta = JSON.stringify({
+    seed: metadata.seed,
+    originMarker,
+    provenance: provenanceConfig,
+    ...metadata.profile
+  }, null, 2);
   const outW = outputWidth || width;
   const outH = outputHeight || height;
   // keep original viewBox but set exported width/height to requested resolution
@@ -49,6 +55,7 @@ function generateSVG(composition, metadata, outputWidth, outputHeight) {
   lines.push('</linearGradient>');
   lines.push('</defs>');
   lines.push(`<rect width="100%" height="100%" fill="url(#bgGradient)" />`);
+  lines.push(`<!-- provenance:${originMarker || 'none'} -->`);
   lines.push(`<metadata>${escapeXml(meta)}</metadata>`);
 
   structureLines.forEach((line) => {

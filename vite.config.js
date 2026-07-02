@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  base: '/demo-experiencia-paralelo/', 
+  base: '/demo-experiencia-paralelo/'
 })
 
 /*

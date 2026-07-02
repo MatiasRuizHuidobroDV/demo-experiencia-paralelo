@@ -24,6 +24,7 @@ export function renderComposition(ctx, composition) {
   brushStrokes.forEach((stroke) => drawBrushStroke(ctx, stroke));
   textures.forEach((mark) => drawTextureMark(ctx, mark));
   shapes.filter((shape) => shape.layerType === 'detail').forEach((shape) => drawShape(ctx, shape));
+  if (composition.originMarker) drawOriginMarker(ctx, composition.originMarker);
 }
 
 // Catmull-Rom to points sampler. Returns array of sampled points along curve.
@@ -137,6 +138,15 @@ function drawLine(ctx, line) {
   ctx.lineJoin = 'round';
   ctx.globalAlpha = 1;
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawOriginMarker(ctx, marker) {
+  ctx.save();
+  ctx.globalAlpha = 0.01;
+  ctx.fillStyle = '#000000';
+  ctx.font = '10px monospace';
+  ctx.fillText(marker, 10, 18);
   ctx.restore();
 }
 

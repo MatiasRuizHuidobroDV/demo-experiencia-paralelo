@@ -4,15 +4,39 @@ import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from
 import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
+import { MenuCarousel } from './menuCarousel.js';
+
+const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
+const introOverlay = document.getElementById('fullscreen-intro');
+const introVideo = document.getElementById('introVideo');
+const fullscreenPrompt = document.querySelector('.fullscreen-prompt');
 
 let currentComposition = null;
 let currentMetadata = null;
 let buildAnimationCancel = null;
 let captureService = null;
+let menuCarousel = null;
+
+const artworkUrls = [
+  new URL('./img/cisnes-que-se-reflejan-como-elefantes-dali.webp', import.meta.url).href,
+  new URL('./img/de-chirico-l-enigme-de-l-heure.webp', import.meta.url).href,
+  new URL('./img/remedios-varo_papillaestellar.webp', import.meta.url).href,
+  new URL('./img/Umberto_Boccioni_The_Street_Enters_the_House.jpg', import.meta.url).href,
+];
+
+const isImmersiveExperience = !!document.getElementById('menu-carousel-section');
 
 function initializeApp() {
+  if (isImmersiveExperience) {
+    setupImmersiveApp();
+  } else {
+    setupDemoApp();
+  }
+}
+
+function setupDemoApp() {
   dom.startButton.addEventListener('click', startCapture);
-  dom.restartButton.addEventListener('click', resetApp);
+  dom.restartButton.addEventListener('click', resetDemoApp);
   dom.downloadPngButton.addEventListener('click', downloadPng);
   dom.downloadSvgButton.addEventListener('click', downloadSvg);
 
@@ -25,13 +49,107 @@ function initializeApp() {
     }
   });
 
+  setupIntroVideo();
   showIntroPanel();
+}
+
+function setupImmersiveApp() {
+  const mainApp = document.getElementById('main-app');
+
+  dom.startButton.addEventListener('click', startCaptureFromCarousel);
+  dom.restartButton.addEventListener('click', resetImmersiveApp);
+  dom.downloadPngButton.addEventListener('click', downloadPng);
+  dom.downloadSvgButton.addEventListener('click', downloadSvg);
+
+  captureService = new CaptureService({
+    onComplete: handleCaptureComplete,
+    onStatus: setCaptureStatus,
+    onProgress: (percent, remainingSeconds) => {
+      setCaptureProgress(percent);
+      setCaptureTime(remainingSeconds);
+    }
+  });
+
+  setupIntroVideo();
+  menuCarousel = new MenuCarousel(artworkUrls);
+
+  const carouselItems = document.querySelectorAll('.carousel-item');
+  carouselItems.forEach((item) => {
+    item.addEventListener('click', () => {
+      startCaptureFromCarousel();
+    });
+  });
+}
+
+function setupIntroVideo() {
+  if (!introVideo) return;
+
+  introVideo.src = introVideoUrl;
+
+  // Adjuntar listener para cuando termine
+  introVideo.addEventListener('ended', handleIntroVideoEnded);
+
+  // Adjuntar SOLO el listener de click - NO reproducir automáticamente
+  if (introOverlay) {
+    const playHandler = async () => {
+      try {
+        await introVideo.play();
+        if (fullscreenPrompt) {
+          fullscreenPrompt.classList.add('hidden');
+        }
+        introOverlay.removeEventListener('click', playHandler);
+      } catch (error) {
+        console.warn('Error playing video:', error);
+      }
+    };
+    introOverlay.addEventListener('click', playHandler);
+  }
+
+  // Cargar video pero NO reproducir
+  introVideo.load();
+}
+
+async function handleIntroVideoEnded() {
+  if (introOverlay) {
+    introOverlay.classList.add('ended');
+  }
+
+  if (!isImmersiveExperience) {
+    return;
+  }
+
+  const mainApp = document.getElementById('main-app');
+
+  if (mainApp) {
+    mainApp.classList.add('hidden');
+  }
+
+  if (menuCarousel) {
+    menuCarousel.show();
+  }
 }
 
 function startCapture() {
   if (buildAnimationCancel) {
     buildAnimationCancel();
     buildAnimationCancel = null;
+  }
+
+  showCapturePanel();
+  setCaptureStatus('Preparando captura…');
+  setCaptureTime(30);
+  setCaptureProgress(0);
+  captureService.start();
+}
+
+function startCaptureFromCarousel() {
+  if (buildAnimationCancel) {
+    buildAnimationCancel();
+    buildAnimationCancel = null;
+  }
+
+  if (menuCarousel) {
+    menuCarousel.hide();
   }
 
   showCapturePanel();
@@ -70,24 +188,38 @@ async function handleCaptureComplete(data) {
   buildAnimationCancel = animateBuildComposition(dom.ctx, composition, palette);
 }
 
-function resetApp() {
+function resetDemoApp() {
   showIntroPanel();
   setCaptureProgress(0);
   setCaptureTime(30);
   clearCanvas();
 }
 
+function resetImmersiveApp() {
+  showIntroPanel();
+  setCaptureProgress(0);
+  setCaptureTime(30);
+  clearCanvas();
+
+  const mainApp = document.getElementById('main-app');
+  if (mainApp) {
+    mainApp.classList.remove('hidden');
+  }
+
+  if (menuCarousel) {
+    menuCarousel.show();
+  }
+}
+
 function downloadPng() {
   if (!dom.canvas) return;
   const fileNameBase = `kandinsky-behavior-${Date.now()}`;
-  // export PNG at 1920x1080
   downloadPNG(dom.canvas, fileNameBase, 1920, 1080);
 }
 
 function downloadSvg() {
   if (!currentComposition || !currentMetadata) return;
   const fileNameBase = `kandinsky-behavior-${Date.now()}`;
-  // export SVG sized to 1920x1080 (viewBox preserved)
   downloadSVG(currentComposition, currentMetadata, fileNameBase, 1920, 1080);
 }
 

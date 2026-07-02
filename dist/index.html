@@ -4,14 +4,22 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Experiencia Paralelo</title>
-    <script type="module" crossorigin src="./assets/index-BBhYyHtk.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-WjuofhNO.css">
+    <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/index-JgQk5qmx.js"></script>
+    <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/index-6hPR1SyY.css">
   </head>
   <body>
-    <div class="app">
+    <div id="fullscreen-intro" class="fullscreen-overlay">
+      <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
+      <div class="fullscreen-prompt">
+        <div class="play-icon">▶</div>
+        <p>Haz click para comenzar</p>
+      </div>
+    </div>
+
+    <div class="app" id="main-app">
       <header>
         <div class="hero">
-          <img src="./assets/Asset%202-DrZ0h4TF.svg" alt="Paralelo logo" class="brand-logo" />
+          <img src="/demo-experiencia-paralelo/assets/Asset%202-DrZ0h4TF.svg" alt="Paralelo logo" class="brand-logo" />
           <h1>Experiencia Paralelo</h1>
           <p>Tu comportamiento se convierte en una obra abstracta única.</p>
         </div>
@@ -46,6 +54,27 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <div id="menu-carousel-section" class="menu-carousel-section hidden">
+      <canvas id="neon-tree-canvas" class="neon-tree-canvas"></canvas>
+
+      <div class="menu-background">
+        <div class="menu-gradient-spot menu-spot-1"></div>
+        <div class="menu-gradient-spot menu-spot-2"></div>
+        <div class="menu-gradient-spot menu-spot-3"></div>
+      </div>
+
+      <div class="carousel-3d-wrapper">
+        <div class="carousel-3d">
+          <div class="carousel-item" data-index="0"></div>
+          <div class="carousel-item" data-index="1"></div>
+          <div class="carousel-item" data-index="2"></div>
+          <div class="carousel-item" data-index="3"></div>
+        </div>
+      </div>
+
+      <div class="menu-scroll-indicator">Desplázate para explorar las obras</div>
     </div>
 
   </body>

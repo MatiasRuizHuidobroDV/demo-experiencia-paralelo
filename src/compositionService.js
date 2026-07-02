@@ -1,5 +1,6 @@
 import { clamp, average, hexToHsl, adjustHsl, addOpacity } from './utils.js';
 import { createLogoMotifs } from './logoService.js';
+import { createOriginToken } from './provenanceService.js';
 
 export function generatePalette(profile) {
   const brandHex = ['#00adc8', '#f49dd3', '#185d1a', '#f4c153', '#4773fc', '#e7503b'];
@@ -65,6 +66,7 @@ export function generateComposition(captureData, features, profile, rng, palette
     textures: createTextureMarks(features, profile, rng, width, height, palette),
     logoMotifs: createLogoMotifs(profile, rng, width, height),
     interactionTrail: createInteractionTrail(captureData.mouseEvents, features.mouse, palette, width, height),
+    originMarker: createOriginToken(`${width}x${height}:${profile.energy}:${profile.impulsiveness}`),
     profile
   };
 }
