@@ -1,7 +1,17 @@
 import { defineConfig } from 'vite'
+import { resolve } from 'path'
 
 export default defineConfig({
-  base: '/demo-experiencia-paralelo/'
+  base: '/demo-experiencia-paralelo/',
+  build: {
+    rollupOptions: {
+      input: {
+        index: resolve(__dirname, 'index.html'),
+        demo: resolve(__dirname, 'demo.html'),
+        burbujas: resolve(__dirname, 'burbujas.html'),
+      },
+    },
+  },
 })
 
 /*

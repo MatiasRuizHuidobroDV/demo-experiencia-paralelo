@@ -105,7 +105,7 @@ export class MenuCarousel {
       if (wrapper) {
         this.experience = new Experience(wrapper, this.artworkUrls);
         this.experience.init();
-        this.experience.onCarouselClick(() => this._onCarouselClick());
+        this.experience.onCarouselClick((index) => this._onCarouselClick(index));
       }
     }
 
@@ -142,8 +142,11 @@ export class MenuCarousel {
     this.experience = null;
   }
 
-  _onCarouselClick() {
-    const event = new CustomEvent('carousel-start');
-    document.dispatchEvent(event);
+  _onCarouselClick(index) {
+    if (index === 3) {
+      window.location.href = 'burbujas.html';
+    } else {
+      window.location.href = `demo.html?artwork=${index}`;
+    }
   }
 }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Experiencia Paralelo — Demo</title>
+    <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/main-D_n83Y2p.js"></script>
+    <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/main-l2sL_w2W.css">
+  </head>
+  <body>
+    <div id="fullscreen-intro" class="fullscreen-overlay">
+      <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
+      <div class="fullscreen-prompt">
+        <div class="play-icon">▶</div>
+        <p>Haz click para comenzar</p>
+      </div>
+    </div>
+
+    <div class="app">
+      <header>
+        <div class="hero">
+          <img src="/demo-experiencia-paralelo/assets/Asset%202-DrZ0h4TF.svg" alt="Paralelo logo" class="brand-logo" />
+          <h1>Experiencia Paralelo</h1>
+          <p>Tu comportamiento se convierte en una obra abstracta única.</p>
+        </div>
+      </header>
+
+      <main>
+        <section class="panel" id="intro-panel">
+          <p>En lugar de dibujar, la obra emerge de tu movimiento y ritmo.</p>
+          <button id="startButton" class="primary">Comenzar</button>
+        </section>
+
+        <section class="panel hidden" id="capture-panel">
+          <p id="capture-status">Preparando captura…</p>
+          <div class="meter">
+            <div class="meter-fill" id="capture-fill"></div>
+          </div>
+          <p>Tiempo restante: <span id="capture-time">30</span>s</p>
+        </section>
+
+        <section class="panel hidden" id="processing-panel">
+          <p>Analizando comportamiento...</p>
+        </section>
+
+        <section class="panel hidden" id="result-panel">
+          <div class="canvas-wrapper">
+            <canvas id="artCanvas" width="1000" height="800"></canvas>
+          </div>
+          <div class="controls">
+            <button id="downloadPng" class="secondary">Descargar PNG</button>
+            <button id="downloadSvg" class="secondary">Descargar SVG</button>
+            <button id="restartButton" class="ghost">Nueva sesión</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+  </body>
+</html>

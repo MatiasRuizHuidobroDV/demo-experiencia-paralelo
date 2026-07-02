@@ -45,9 +45,9 @@ export class Experience {
 
   _setupPointerEvents() {
     const canvas = this.sceneManager.renderer.domElement;
-    const rect = this.container.getBoundingClientRect();
     const camera = this.sceneManager.camera;
     canvas.addEventListener('pointerdown', (e) => {
+      const rect = this.container.getBoundingClientRect();
       this.carousel.onPointerDown(e, rect, camera);
     });
     canvas.style.touchAction = 'none';

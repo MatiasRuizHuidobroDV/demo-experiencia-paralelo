@@ -49,7 +49,14 @@ function setupDemoApp() {
     }
   });
 
-  setupIntroVideo();
+  const hasArtworkParam = new URLSearchParams(window.location.search).has('artwork');
+
+  if (hasArtworkParam) {
+    if (introOverlay) introOverlay.classList.add('ended');
+  } else {
+    setupIntroVideo();
+  }
+
   showIntroPanel();
 }
 

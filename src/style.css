@@ -140,7 +140,7 @@ body {
 }
 
 .menu-carousel-section-inner {
-  min-height: 580vh;
+  min-height: 200vh;
   padding: 0;
   position: relative;
   display: flex;
@@ -188,13 +188,13 @@ body {
 }
 
 .menu-bottom-section {
-  min-height: 100vh;
-  padding: 48px 24px;
+  min-height: 20vh;
+  padding: 24px;
 }
 
 .menu-bottom-space {
   width: 100%;
-  height: 60vh;
+  height: 10vh;
 }
 
 @keyframes pulse-indicator {
