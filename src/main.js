@@ -35,10 +35,6 @@ if (isImmersiveExperience && !isCarouselMode) {
   }
   localStorage.removeItem('experiencias_all_complete');
   clearAudioState();
-
-  for (let i = 0; i <= 1; i++) {
-    localStorage.setItem('experiencia_' + i + '_complete', 'true');
-  }
 }
 
 function initializeApp() {

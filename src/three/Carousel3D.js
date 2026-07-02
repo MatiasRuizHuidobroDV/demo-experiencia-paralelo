@@ -83,6 +83,7 @@ export class Carousel3D {
       uniform vec2 uOffset;
       uniform vec3 uBorderColor;
       uniform float uBorderSize;
+      uniform float uBorderRadius;
       uniform vec3 uBgColor;
       uniform float uDesaturate;
 
@@ -91,11 +92,16 @@ export class Carousel3D {
       void main() {
         vec2 mappedUv = vUv * uRepeat + uOffset;
 
+        vec2 halfSize = vec2(0.5);
+        vec2 d = abs(vUv - halfSize) - (halfSize - uBorderRadius);
+        float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - uBorderRadius;
+
+        if (dist > 0.0) discard;
+
+        bool inBorder = dist > -uBorderSize;
+
         bool inLetterbox = mappedUv.x < 0.0 || mappedUv.x > 1.0 ||
                            mappedUv.y < 0.0 || mappedUv.y > 1.0;
-
-        bool inBorder = vUv.x < uBorderSize || vUv.x > 1.0 - uBorderSize ||
-                        vUv.y < uBorderSize || vUv.y > 1.0 - uBorderSize;
 
         if (inBorder) {
           gl_FragColor = vec4(uBorderColor, 1.0);
@@ -125,6 +131,7 @@ export class Carousel3D {
         uOffset: { value: new THREE.Vector2(0, 0) },
         uBorderColor: { value: new THREE.Color(PARALELO_COLORS[0]) },
         uBorderSize: { value: 0.04 },
+        uBorderRadius: { value: 0.06 },
         uBgColor: { value: new THREE.Color(0x1a1a2e) },
         uDesaturate: { value: 0.0 },
       };
