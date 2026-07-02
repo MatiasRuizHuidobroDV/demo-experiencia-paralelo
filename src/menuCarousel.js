@@ -4,49 +4,93 @@ export class MenuCarousel {
   constructor(artworkUrls = []) {
     this.section = document.getElementById('menu-carousel-section');
     this.bgVideo = document.getElementById('menu-background-video');
-    this.carouselInner = document.getElementById('menuCarouselSectionInner');
     this.artworkUrls = artworkUrls;
     this.experience = null;
 
-    this.scrollProgress = 0;
-    this.currentRotation = 0;
     this._targetRotation = 0;
-    this._scrollListenerAttached = false;
+    this._wheelAccumulator = 0;
+    this._carouselEntryScrollTop = null;
+    this._carouselComplete = false;
+
+    this._wheelHandlerAttached = false;
+    this._scrollHandlerAttached = false;
     this._bgVideoLoaded = false;
+
+    this._onWheel = (e) => this._handleWheel(e);
+    this._onScroll = () => this._handleScroll();
 
     if (this.section) {
       this.section.classList.add('hidden');
     }
   }
 
-  attachScrollListener() {
-    if (!this.section || !this.carouselInner || this._scrollListenerAttached) {
-      return;
+  _attachHandlers() {
+    if (!this.section) return;
+    if (!this._wheelHandlerAttached) {
+      this._wheelHandlerAttached = true;
+      this.section.addEventListener('wheel', this._onWheel, { passive: false });
     }
-
-    this._scrollListenerAttached = true;
-    this.section.addEventListener('scroll', () => this.handleSectionScroll(), { passive: true });
+    if (!this._scrollHandlerAttached) {
+      this._scrollHandlerAttached = true;
+      this.section.addEventListener('scroll', this._onScroll, { passive: true });
+    }
   }
 
-  handleSectionScroll() {
-    if (!this.section || !this.carouselInner) return;
+  _detachHandlers() {
+    if (!this.section) return;
+    if (this._wheelHandlerAttached) {
+      this._wheelHandlerAttached = false;
+      this.section.removeEventListener('wheel', this._onWheel);
+    }
+    if (this._scrollHandlerAttached) {
+      this._scrollHandlerAttached = false;
+      this.section.removeEventListener('scroll', this._onScroll);
+    }
+  }
 
-    const containerHeight = this.section.clientHeight;
-    const sectionTop = this.carouselInner.offsetTop;
-    const sectionHeight = this.carouselInner.offsetHeight;
-    const scrollTop = this.section.scrollTop;
+  _handleScroll() {
+    if (!this.section || this._carouselEntryScrollTop !== null || this._carouselComplete) return;
+    const wrapper = this.section.querySelector('.carousel-3d-wrapper');
+    if (!wrapper) return;
 
-    const scrollStart = sectionTop;
-    const scrollEnd = sectionTop + sectionHeight - containerHeight;
-    const range = scrollEnd - scrollStart;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    if (wrapperRect.top <= 0 && wrapperRect.bottom > 0) {
+      this._carouselEntryScrollTop = wrapperRect.top + this.section.scrollTop;
+    }
+  }
 
-    if (range <= 0) return;
+  _handleWheel(event) {
+    if (!this.section) return;
+    const wrapper = this.section.querySelector('.carousel-3d-wrapper');
+    if (!wrapper) return;
 
-    const progress = Math.max(0, Math.min(1, (scrollTop - scrollStart) / range));
-    this._targetRotation = progress * 360;
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const wrapperAtTop = wrapperRect.top <= 0 && wrapperRect.bottom > 0;
+    const scrollingDown = event.deltaY > 0;
 
-    if (this.experience) {
-      this.experience.setRotation(this._targetRotation);
+    if (wrapperAtTop && !this._carouselComplete && scrollingDown) {
+      event.preventDefault();
+
+      if (this._carouselEntryScrollTop === null) {
+        this._carouselEntryScrollTop = wrapperRect.top + this.section.scrollTop;
+      }
+
+      this._wheelAccumulator += event.deltaY;
+      this._wheelAccumulator = Math.max(0, this._wheelAccumulator);
+
+      const rotationRange = window.innerHeight * 3;
+      const progress = Math.min(1, this._wheelAccumulator / rotationRange);
+
+      this._targetRotation = progress * 360;
+      if (this.experience) {
+        this.experience.setRotation(this._targetRotation);
+      }
+
+      if (progress >= 1) {
+        this._carouselComplete = true;
+      }
+
+      this.section.scrollTop = this._carouselEntryScrollTop;
     }
   }
 
@@ -54,11 +98,11 @@ export class MenuCarousel {
     if (!this.section) return;
 
     this.section.classList.remove('hidden');
-    this.section.offsetHeight;
-    this.section.scrollTop = 0;
-    this.scrollProgress = 0;
-    this.currentRotation = 0;
     this._targetRotation = 0;
+    this._wheelAccumulator = 0;
+    this._carouselEntryScrollTop = null;
+    this._carouselComplete = false;
+    this.section.scrollTop = 0;
 
     if (!this.experience) {
       const wrapper = this.section.querySelector('.carousel-3d-wrapper');
@@ -69,8 +113,9 @@ export class MenuCarousel {
       }
     }
 
+    this.experience?.carousel.resetRotation();
     this.experience?.start();
-    this.attachScrollListener();
+    this._attachHandlers();
 
     if (this.bgVideo) {
       if (!this._bgVideoLoaded) {
@@ -86,6 +131,7 @@ export class MenuCarousel {
       this.section.classList.add('hidden');
     }
 
+    this._detachHandlers();
     this.experience?.stop();
 
     if (this.bgVideo) {

@@ -93,7 +93,6 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   background: linear-gradient(135deg, #0a0f1f 0%, #0f1527 100%);
-  -webkit-overflow-scrolling: touch;
 }
 
 .menu-carousel-section.hidden {

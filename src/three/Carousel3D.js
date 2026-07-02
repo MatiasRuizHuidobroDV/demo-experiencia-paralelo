@@ -129,17 +129,15 @@ export class Carousel3D {
     this.targetRotation = degrees;
   }
 
-  update(delta, elapsed) {
-    const diff = ((this.targetRotation - this.currentRotation) % 360 + 540) % 360 - 180;
+  resetRotation() {
+    this.currentRotation = 0;
+    this.targetRotation = 0;
+    this._velocity = 0;
+  }
 
-    if (Math.abs(diff) > 0.5) {
-      this._velocity += diff * 1.8 * delta;
-    }
-    this._velocity *= Math.pow(0.001, delta);
-    if (Math.abs(this._velocity) < 0.005 && Math.abs(diff) < 0.5) {
-      this._velocity = 0;
-    }
-    this.currentRotation += this._velocity * delta;
+  update(delta, elapsed) {
+    const diff = this.targetRotation - this.currentRotation;
+    this.currentRotation += diff * Math.min(1, 8 * delta);
     this.group.rotation.y = THREE.MathUtils.degToRad(this.currentRotation);
 
     const count = this.cards.length;
