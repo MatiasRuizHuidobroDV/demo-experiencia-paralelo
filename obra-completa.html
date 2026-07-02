@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obra Completa — Experiencia Paralelo</title>
+  <link rel="stylesheet" href="/src/style.css" />
+  <style>
+    .obra-header {
+      text-align: center;
+      padding: 2rem 1rem 0.5rem;
+    }
+    .obra-header h1 {
+      font-size: 1.5rem;
+      color: #fff;
+      margin-bottom: 0.25rem;
+    }
+    .obra-header p {
+      color: rgba(255,255,255,0.5);
+      font-size: 0.85rem;
+    }
+    body {
+      background: #0a0a0f;
+    }
+    .panel.hidden { display: none; }
+    #result-panel { display: flex; flex-direction: column; align-items: center; }
+    #processing-panel {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 60vh; color: rgba(255,255,255,0.6);
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #00adc8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .canvas-wrapper { width: 100%; max-width: 1000px; margin: 0 auto; }
+    .controls { margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="hero">
+        <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
+        <h1>Experiencia Paralelo</h1>
+        <p>Obra generada a partir de tus 4 experiencias</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel" id="processing-panel">
+        <div class="spinner"></div>
+        <p>Combinando datos de todas las experiencias...</p>
+      </section>
+
+      <section class="panel hidden" id="result-panel">
+        <div class="canvas-wrapper">
+          <canvas id="artCanvas" width="1000" height="800"></canvas>
+        </div>
+        <div class="controls">
+          <button id="downloadPng" class="secondary">Descargar PNG</button>
+          <button id="downloadSvg" class="secondary">Descargar SVG</button>
+          <button id="restartButton" class="ghost">Volver al inicio</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import { fitCanvasToViewportExport } from './src/ui.js';
+    import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './src/behaviorAnalysis.js';
+    import { generatePalette, generateComposition } from './src/compositionService.js';
+    import { renderComposition, animateBuildComposition } from './src/renderService.js';
+    import { downloadPNG, downloadSVG } from './src/downloadService.js';
+
+    const canvas = document.getElementById('artCanvas');
+    const ctx = canvas.getContext('2d');
+    const processingPanel = document.getElementById('processing-panel');
+    const resultPanel = document.getElementById('result-panel');
+    const downloadPngBtn = document.getElementById('downloadPng');
+    const downloadSvgBtn = document.getElementById('downloadSvg');
+    const restartBtn = document.getElementById('restartButton');
+
+    fitCanvasToViewportExport();
+
+    let currentComposition = null;
+    let currentMetadata = null;
+    let buildAnimationCancel = null;
+
+    function showProcessing() {
+      processingPanel.classList.remove('hidden');
+      resultPanel.classList.add('hidden');
+    }
+
+    function showResult() {
+      processingPanel.classList.add('hidden');
+      resultPanel.classList.remove('hidden');
+    }
+
+    function loadAllExperienciaData() {
+      const datasets = [];
+      for (let i = 0; i < 4; i++) {
+        const raw = localStorage.getItem('experiencia_' + i + '_data');
+        if (raw) {
+          datasets.push(JSON.parse(raw));
+        }
+      }
+      return datasets;
+    }
+
+    function combineDatasets(datasets) {
+      let combinedMouseEvents = [];
+      let maxTimestamp = 0;
+
+      for (const d of datasets) {
+        const events = (d.mouseEvents || []).map(function (e) {
+          return {
+            x: e.x,
+            y: e.y,
+            timestamp: e.timestamp + maxTimestamp
+          };
+        });
+        combinedMouseEvents = combinedMouseEvents.concat(events);
+        if (events.length > 0) {
+          maxTimestamp = events[events.length - 1].timestamp + 100;
+        }
+      }
+
+      let combinedKeyEvents = [];
+      maxTimestamp = 0;
+      for (const d of datasets) {
+        const events = (d.keyEvents || []).map(function (e) {
+          return {
+            key: e.key,
+            keyType: e.keyType,
+            timestamp: e.timestamp + maxTimestamp
+          };
+        });
+        combinedKeyEvents = combinedKeyEvents.concat(events);
+        if (events.length > 0) {
+          maxTimestamp = events[events.length - 1].timestamp + 100;
+        }
+      }
+
+      return {
+        mouseEvents: combinedMouseEvents,
+        keyEvents: combinedKeyEvents
+      };
+    }
+
+    function clearExperienceStorage() {
+      for (let i = 0; i < 4; i++) {
+        localStorage.removeItem('experiencia_' + i + '_data');
+        localStorage.removeItem('experiencia_' + i + '_complete');
+      }
+    }
+
+    async function generateCombinedArt() {
+      showProcessing();
+
+      const datasets = loadAllExperienciaData();
+      if (datasets.length < 4) {
+        processingPanel.innerHTML = '<p style="color:rgba(255,255,255,0.5)">No se encontraron datos de las 4 experiencias. <a href="index.html" style="color:#00adc8">Volver al inicio</a></p>';
+        return;
+      }
+
+      const combinedData = combineDatasets(datasets);
+
+      const features = analyzeBehavior(combinedData);
+      const profile = computeBehaviorProfile(features);
+      const seed = await computeSeed(profile);
+      const rng = mulberry32(seed);
+      const palette = generatePalette(profile);
+      const composition = generateComposition(combinedData, features, profile, rng, palette, canvas.width, canvas.height);
+
+      currentComposition = composition;
+      currentMetadata = { seed, profile };
+
+      renderComposition(ctx, composition);
+      showResult();
+
+      if (buildAnimationCancel) buildAnimationCancel();
+      buildAnimationCancel = animateBuildComposition(ctx, composition, palette);
+
+      clearExperienceStorage();
+    }
+
+    function downloadPng() {
+      if (!canvas) return;
+      downloadPNG(canvas, 'obra-completa-paralelo-' + Date.now(), 1920, 1080);
+    }
+
+    function downloadSvg() {
+      if (!currentComposition || !currentMetadata) return;
+      downloadSVG(currentComposition, currentMetadata, 'obra-completa-paralelo-' + Date.now(), 1920, 1080);
+    }
+
+    downloadPngBtn.addEventListener('click', downloadPng);
+    downloadSvgBtn.addEventListener('click', downloadSvg);
+    restartBtn.addEventListener('click', function () {
+      window.location.href = 'index.html';
+    });
+
+    generateCombinedArt();
+  </script>
+</body>
+</html>

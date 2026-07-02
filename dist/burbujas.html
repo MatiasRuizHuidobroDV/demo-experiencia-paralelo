@@ -56,7 +56,7 @@
   </style>
 </head>
 <body>
-  <button class="back-btn" onclick="window.location.href='index.html'">← Volver</button>
+  <button class="back-btn" onclick="handleVolver()">← Volver</button>
   <div class="cursor-glow" id="cursorGlow"></div>
   <canvas id="canvas"></canvas>
   <script>
@@ -86,6 +86,38 @@
     let prevMouse = { x: -9999, y: -9999 };
     let mouseVel = { x: 0, y: 0 };
 
+    const MAX_RECORDED_EVENTS = 5000;
+    const RECORD_THROTTLE_MS = 33;
+    const recordedEvents = [];
+    const sessionStart = performance.now();
+    let lastRecordTime = 0;
+
+    function saveExperienciaData() {
+      const data = {
+        mouseEvents: recordedEvents,
+        keyEvents: [],
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        completedAt: new Date().toISOString()
+      };
+      try {
+        localStorage.setItem('experiencia_3_data', JSON.stringify(data));
+        localStorage.setItem('experiencia_3_complete', 'true');
+        const allDone = [0, 1, 2, 3].every(i =>
+          localStorage.getItem('experiencia_' + i + '_complete') === 'true'
+        );
+        if (allDone) {
+          window.location.href = 'obra-completa.html';
+        }
+      } catch (e) {
+        console.warn('Error saving experience data:', e);
+      }
+    }
+
+    function handleVolver() {
+      saveExperienciaData();
+      window.location.href = 'index.html';
+    }
+
     document.addEventListener('mousemove', (e) => {
       prevMouse.x = mouse.x;
       prevMouse.y = mouse.y;
@@ -95,6 +127,16 @@
       mouseVel.y = mouse.y - prevMouse.y;
       cursorGlow.style.left = mouse.x + 'px';
       cursorGlow.style.top = mouse.y + 'px';
+
+      const now = performance.now();
+      if (now - lastRecordTime >= RECORD_THROTTLE_MS && recordedEvents.length < MAX_RECORDED_EVENTS) {
+        lastRecordTime = now;
+        recordedEvents.push({
+          x: e.clientX,
+          y: e.clientY,
+          timestamp: now - sessionStart
+        });
+      }
     });
 
     document.addEventListener('mouseleave', () => {
@@ -102,6 +144,11 @@
       mouse.y = -9999;
       mouseVel.x = 0;
       mouseVel.y = 0;
+    });
+
+    window.addEventListener('beforeunload', saveExperienciaData);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) saveExperienciaData();
     });
 
     class Bubble {

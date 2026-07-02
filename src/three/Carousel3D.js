@@ -182,7 +182,6 @@ export class Carousel3D {
   update(delta, elapsed) {
     const diff = this.targetRotation - this.currentRotation;
     this.currentRotation += diff * Math.min(1, 8 * delta);
-    this.group.rotation.y = THREE.MathUtils.degToRad(this.currentRotation);
 
     const count = this.cards.length;
     for (let i = 0; i < count; i++) {

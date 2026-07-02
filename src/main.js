@@ -161,8 +161,36 @@ function startCaptureFromCarousel() {
   captureService.start();
 }
 
+function saveExperienciaData(data) {
+  const artworkParam = new URLSearchParams(window.location.search).get('artwork');
+  if (artworkParam === null) return;
+  const idx = parseInt(artworkParam);
+  const expData = {
+    mouseEvents: data.mouseEvents,
+    keyEvents: data.keyEvents,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    completedAt: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem('experiencia_' + idx + '_data', JSON.stringify(expData));
+    localStorage.setItem('experiencia_' + idx + '_complete', 'true');
+    const allDone = [0, 1, 2, 3].every(i =>
+      localStorage.getItem('experiencia_' + i + '_complete') === 'true'
+    );
+    if (allDone) {
+      setTimeout(function () {
+        window.location.href = 'obra-completa.html';
+      }, 1000);
+    }
+  } catch (e) {
+    console.warn('Error saving experience data:', e);
+  }
+}
+
 async function handleCaptureComplete(data) {
   showProcessingPanel();
+
+  saveExperienciaData(data);
 
   console.log('🎨 [INICIO] Procesando captura... eventos mouse:', data.mouseEvents.length, 'eventos teclado:', data.keyEvents.length);
 
