@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Experiencia Paralelo</title>
-    <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/index-JgQk5qmx.js"></script>
-    <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/index-6hPR1SyY.css">
+    <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/index-Ceo2ewHh.js"></script>
+    <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/index-KCCpOk20.css">
   </head>
   <body>
     <div id="fullscreen-intro" class="fullscreen-overlay">
@@ -63,18 +63,32 @@
         <div class="menu-gradient-spot menu-spot-1"></div>
         <div class="menu-gradient-spot menu-spot-2"></div>
         <div class="menu-gradient-spot menu-spot-3"></div>
+        <video id="menu-background-video" class="menu-background-video" muted loop playsinline preload="auto"></video>
       </div>
 
-      <div class="carousel-3d-wrapper">
-        <div class="carousel-3d">
-          <div class="carousel-item" data-index="0"></div>
-          <div class="carousel-item" data-index="1"></div>
-          <div class="carousel-item" data-index="2"></div>
-          <div class="carousel-item" data-index="3"></div>
-        </div>
-      </div>
+      <div class="menu-scroll-container">
+        <section class="menu-section menu-logo-section">
+          <img src="/demo-experiencia-paralelo/assets/Asset%202-DrZ0h4TF.svg" alt="Paralelo logo" class="menu-logo" />
+          <h1 class="menu-title">Experiencia Paralelo</h1>
+        </section>
 
-      <div class="menu-scroll-indicator">Desplázate para explorar las obras</div>
+        <section class="menu-section menu-carousel-section-inner" id="menuCarouselSectionInner">
+          <div class="carousel-3d-wrapper">
+            <div class="carousel-3d">
+              <div class="carousel-item" data-index="0"></div>
+              <div class="carousel-item" data-index="1"></div>
+              <div class="carousel-item" data-index="2"></div>
+              <div class="carousel-item" data-index="3"></div>
+            </div>
+          </div>
+
+          <div class="menu-scroll-indicator">Desplázate para explorar las obras</div>
+        </section>
+
+        <section class="menu-section menu-bottom-section">
+          <div class="menu-bottom-space"></div>
+        </section>
+      </div>
     </div>
 
   </body>

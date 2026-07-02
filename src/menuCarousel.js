@@ -12,6 +12,7 @@ export class MenuCarousel {
     this.itemCount = this.items.length;
     this.artworkUrls = artworkUrls;
 
+
     this.items.forEach((item, index) => {
       if (this.artworkUrls[index]) {
         item.style.backgroundImage = `url('${this.artworkUrls[index]}')`;
@@ -124,21 +125,11 @@ export class MenuCarousel {
     const sectionHeight = this.carouselInner.offsetHeight;
     const scrollTop = this.section.scrollTop;
 
-    console.log('[carousel scroll]', {
-      scrollTop,
-      sectionTop,
-      sectionHeight,
-      containerHeight,
-      target: this._targetRotation.toFixed(1),
-      current: this.currentRotation.toFixed(1),
-    });
-
     const scrollStart = sectionTop;
     const scrollEnd = sectionTop + sectionHeight - containerHeight;
     const range = scrollEnd - scrollStart;
 
     if (range <= 0) {
-      console.warn('[carousel] bad scroll range', { scrollStart, scrollEnd, range });
       return;
     }
 
@@ -204,7 +195,6 @@ export class MenuCarousel {
     const ease = this._rotationEase || 0.16;
     let diff = this._targetRotation - this.currentRotation;
 
-    // Shortest-path wrap that is safe for any integer value in JS
     diff = ((diff % 360) + 540) % 360 - 180;
 
     if (Math.abs(diff) > 0.05) {
