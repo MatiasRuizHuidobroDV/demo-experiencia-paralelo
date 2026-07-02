@@ -120,18 +120,18 @@ body {
   justify-content: center;
 }
 
-.menu-logo-section {
-  flex-direction: column;
-  gap: 28px;
-  text-align: center;
-  padding: 48px 24px;
+.menu-logo-block {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100vh;
 }
 
 .menu-logo {
-  max-width: 260px;
-  width: min(240px, 70vw);
+  max-width: 500px;
+  width: min(450px, 80vw);
   display: block;
-  margin: 0 auto;
 }
 
 .menu-title {
@@ -141,12 +141,13 @@ body {
 }
 
 .menu-carousel-section-inner {
-  min-height: 480vh;
-  padding: 48px 24px;
+  min-height: 580vh;
+  padding: 0;
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .carousel-3d-wrapper {

@@ -9,8 +9,8 @@ export class Carousel3D {
     this.targetRotation = 0;
     this._velocity = 0;
     this.radius = 2.6;
-    this.cardWidth = 1.8;
-    this.cardHeight = 2.4;
+    this.cardWidth = 2.6;
+    this.cardHeight = 3.4;
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
     this.sceneLights = [];
@@ -65,8 +65,8 @@ export class Carousel3D {
     for (let i = 0; i < count; i++) {
       const angle = i * angleStep;
       const t = count > 1 ? i / (count - 1) : 0.5;
-      const spiralRadius = this.radius * (1 - t * 0.45);
-      const yPos = -1.0 + t * 2.0;
+      const spiralRadius = this.radius * (1 - t * 0.35);
+      const yPos = -2.0 + t * 4.0;
 
       const x = spiralRadius * Math.sin(angle);
       const z = spiralRadius * Math.cos(angle);
