@@ -10,7 +10,6 @@ export class MenuCarousel {
     this._targetRotation = 0;
     this._wheelAccumulator = 0;
     this._carouselEntryScrollTop = null;
-    this._carouselComplete = false;
 
     this._wheelHandlerAttached = false;
     this._scrollHandlerAttached = false;
@@ -49,14 +48,6 @@ export class MenuCarousel {
   }
 
   _handleScroll() {
-    if (!this.section || this._carouselEntryScrollTop !== null || this._carouselComplete) return;
-    const wrapper = this.section.querySelector('.carousel-3d-wrapper');
-    if (!wrapper) return;
-
-    const wrapperRect = wrapper.getBoundingClientRect();
-    if (wrapperRect.top <= 0 && wrapperRect.bottom > 0) {
-      this._carouselEntryScrollTop = wrapperRect.top + this.section.scrollTop;
-    }
   }
 
   _handleWheel(event) {
@@ -66,32 +57,38 @@ export class MenuCarousel {
 
     const wrapperRect = wrapper.getBoundingClientRect();
     const wrapperAtTop = wrapperRect.top <= 0 && wrapperRect.bottom > 0;
-    const scrollingDown = event.deltaY > 0;
 
-    if (wrapperAtTop && !this._carouselComplete && scrollingDown) {
-      event.preventDefault();
-
-      if (this._carouselEntryScrollTop === null) {
-        this._carouselEntryScrollTop = wrapperRect.top + this.section.scrollTop;
-      }
-
-      this._wheelAccumulator += event.deltaY;
-      this._wheelAccumulator = Math.max(0, this._wheelAccumulator);
-
-      const rotationRange = window.innerHeight * 3;
-      const progress = Math.min(1, this._wheelAccumulator / rotationRange);
-
-      this._targetRotation = progress * 360;
-      if (this.experience) {
-        this.experience.setRotation(this._targetRotation);
-      }
-
-      if (progress >= 1) {
-        this._carouselComplete = true;
-      }
-
-      this.section.scrollTop = this._carouselEntryScrollTop;
+    if (!wrapperAtTop) {
+      this._carouselEntryScrollTop = null;
+      return;
     }
+
+    const scrollingDown = event.deltaY > 0;
+    const rotationRange = window.innerHeight * 3;
+    const atMin = this._wheelAccumulator <= 0;
+    const atMax = this._wheelAccumulator >= rotationRange;
+
+    if ((scrollingDown && atMax) || (!scrollingDown && atMin)) {
+      this._carouselEntryScrollTop = null;
+      return;
+    }
+
+    event.preventDefault();
+
+    if (this._carouselEntryScrollTop === null) {
+      this._carouselEntryScrollTop = wrapperRect.top + this.section.scrollTop;
+    }
+
+    this._wheelAccumulator += event.deltaY;
+    this._wheelAccumulator = Math.max(0, Math.min(rotationRange, this._wheelAccumulator));
+
+    const progress = this._wheelAccumulator / rotationRange;
+    this._targetRotation = progress * 360;
+    if (this.experience) {
+      this.experience.setRotation(this._targetRotation);
+    }
+
+    this.section.scrollTop = this._carouselEntryScrollTop;
   }
 
   show() {
@@ -101,7 +98,6 @@ export class MenuCarousel {
     this._targetRotation = 0;
     this._wheelAccumulator = 0;
     this._carouselEntryScrollTop = null;
-    this._carouselComplete = false;
     this.section.scrollTop = 0;
 
     if (!this.experience) {

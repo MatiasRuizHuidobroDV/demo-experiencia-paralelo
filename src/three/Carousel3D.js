@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+const PARALELO_COLORS = [0x00adc8, 0xe7503b, 0xf5b53f];
+
 export class Carousel3D {
   constructor(artworkUrls = []) {
     this.artworkUrls = artworkUrls;
@@ -8,11 +10,13 @@ export class Carousel3D {
     this.currentRotation = 0;
     this.targetRotation = 0;
     this._velocity = 0;
-    this.radius = 2.6;
-    this.cardWidth = 2.6;
-    this.cardHeight = 3.4;
+    this.radius = 3.6;
+    this.cardWidth = 4.0;
+    this.cardHeight = 5.2;
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
+    this._colorA = new THREE.Color();
+    this._colorB = new THREE.Color();
     this.sceneLights = [];
     this._scene = null;
     this._clickCallbacks = [];
@@ -58,42 +62,89 @@ export class Carousel3D {
   }
 
   _createCards() {
-    const count = 4;
+    const count = Math.max(this.artworkUrls.length, 4);
     const textureLoader = new THREE.TextureLoader();
     const angleStep = (2 * Math.PI) / count;
+
+    const cw = this.cardWidth;
+    const ch = this.cardHeight;
+
+    const vertexShader = `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+
+    const fragmentShader = `
+      uniform sampler2D uTexture;
+      uniform vec2 uRepeat;
+      uniform vec2 uOffset;
+      uniform vec3 uBorderColor;
+      uniform float uBorderSize;
+      uniform vec3 uBgColor;
+
+      varying vec2 vUv;
+
+      void main() {
+        vec2 mappedUv = vUv * uRepeat + uOffset;
+
+        bool inLetterbox = mappedUv.x < 0.0 || mappedUv.x > 1.0 ||
+                           mappedUv.y < 0.0 || mappedUv.y > 1.0;
+
+        bool inBorder = vUv.x < uBorderSize || vUv.x > 1.0 - uBorderSize ||
+                        vUv.y < uBorderSize || vUv.y > 1.0 - uBorderSize;
+
+        if (inBorder) {
+          gl_FragColor = vec4(uBorderColor, 1.0);
+        } else if (inLetterbox) {
+          gl_FragColor = vec4(uBgColor, 1.0);
+        } else {
+          vec4 col = texture2D(uTexture, clamp(mappedUv, 0.0, 1.0));
+          gl_FragColor = col;
+        }
+      }
+    `;
 
     for (let i = 0; i < count; i++) {
       const angle = i * angleStep;
       const t = count > 1 ? i / (count - 1) : 0.5;
       const spiralRadius = this.radius * (1 - t * 0.35);
-      const yPos = -2.0 + t * 4.0;
+      const yPos = -1.5 + t * 3.0;
 
       const x = spiralRadius * Math.sin(angle);
       const z = spiralRadius * Math.cos(angle);
 
-      const geometry = new THREE.PlaneGeometry(this.cardWidth, this.cardHeight);
-      const material = new THREE.MeshStandardMaterial({
-        color: 0x222244,
-        roughness: 0.35,
-        metalness: 0.1,
+      const uniforms = {
+        uTexture: { value: null },
+        uRepeat: { value: new THREE.Vector2(1, 1) },
+        uOffset: { value: new THREE.Vector2(0, 0) },
+        uBorderColor: { value: new THREE.Color(PARALELO_COLORS[0]) },
+        uBorderSize: { value: 0.04 },
+        uBgColor: { value: new THREE.Color(0x1a1a2e) },
+      };
+
+      const material = new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
         side: THREE.DoubleSide,
       });
 
-      const card = new THREE.Mesh(geometry, material);
+      const card = new THREE.Mesh(
+        new THREE.PlaneGeometry(cw, ch),
+        material
+      );
       card.position.set(x, yPos, z);
       card.rotation.y = -angle;
-      card.userData = { index: i, baseAngle: angle, baseY: yPos, baseRadius: spiralRadius };
-
-      const borderMat = new THREE.LineBasicMaterial({
-        color: 0x00adc8,
-        transparent: true,
-        opacity: 0.2,
-      });
-      const border = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.PlaneGeometry(this.cardWidth, this.cardHeight)),
-        borderMat
-      );
-      card.add(border);
+      card.userData = {
+        index: i,
+        baseAngle: angle,
+        baseY: yPos,
+        baseRadius: spiralRadius,
+        borderColorUniform: uniforms.uBorderColor,
+      };
 
       this.group.add(card);
       this.cards.push(card);
@@ -101,25 +152,18 @@ export class Carousel3D {
       if (this.artworkUrls[i]) {
         textureLoader.load(this.artworkUrls[i], (tex) => {
           tex.colorSpace = THREE.SRGBColorSpace;
+          uniforms.uTexture.value = tex;
 
           const imgAspect = tex.image.naturalWidth / tex.image.naturalHeight;
-          const planeAspect = this.cardWidth / this.cardHeight;
+          const planeAspect = cw / ch;
 
           if (imgAspect > planeAspect) {
-            tex.repeat.x = planeAspect / imgAspect;
-            tex.repeat.y = 1;
-            tex.offset.x = (1 - tex.repeat.x) / 2;
-            tex.offset.y = 0;
+            uniforms.uRepeat.value.set(1, planeAspect / imgAspect);
+            uniforms.uOffset.value.set(0, (1 - (planeAspect / imgAspect)) / 2);
           } else {
-            tex.repeat.x = 1;
-            tex.repeat.y = imgAspect / planeAspect;
-            tex.offset.x = 0;
-            tex.offset.y = (1 - tex.repeat.y) / 2;
+            uniforms.uRepeat.value.set(imgAspect / planeAspect, 1);
+            uniforms.uOffset.value.set((1 - (imgAspect / planeAspect)) / 2, 0);
           }
-
-          material.map = tex;
-          material.color.set(0xffffff);
-          material.needsUpdate = true;
         });
       }
     }
@@ -152,9 +196,16 @@ export class Carousel3D {
       card.position.y = data.baseY + Math.sin(cardAngle * 0.5 + elapsed * 0.15) * 0.06;
       card.rotation.y = -cardAngle;
 
-      const border = card.children.find(c => c.isLineSegments);
-      if (border) {
-        border.material.opacity = 0.1 + 0.15 * (Math.sin(elapsed * 1.2 + i * 1.5) * 0.5 + 0.5);
+      const colorUniform = card.userData.borderColorUniform;
+      if (colorUniform) {
+        const t = (elapsed * 0.4 + i * 0.33) % 3;
+        const idxA = Math.floor(t);
+        const idxB = (idxA + 1) % 3;
+        const frac = t - idxA;
+        this._colorA.setHex(PARALELO_COLORS[idxA]);
+        this._colorB.setHex(PARALELO_COLORS[idxB]);
+        this._colorA.lerp(this._colorB, frac);
+        colorUniform.value.copy(this._colorA);
       }
     }
   }
@@ -184,7 +235,9 @@ export class Carousel3D {
   destroy() {
     for (const card of this.cards) {
       card.geometry.dispose();
-      if (card.material.map) card.material.map.dispose();
+      if (card.material.uniforms && card.material.uniforms.uTexture.value) {
+        card.material.uniforms.uTexture.value.dispose();
+      }
       card.material.dispose();
     }
     this.cards = [];

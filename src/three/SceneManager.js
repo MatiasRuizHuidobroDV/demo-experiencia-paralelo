@@ -10,7 +10,7 @@ export class SceneManager {
     const h = container.clientHeight || window.innerHeight;
 
     this.camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 100);
-    this.camera.position.set(0, 0, 8.5);
+    this.camera.position.set(0, 0, 12);
     this.camera.lookAt(0, 0, 0);
 
     this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
