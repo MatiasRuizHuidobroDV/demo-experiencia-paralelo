@@ -105,13 +105,11 @@ function setupIntroVideo() {
 }
 
 async function handleIntroVideoEnded() {
-  console.log('[main] Intro video ended');
   if (introOverlay) {
     introOverlay.classList.add('ended');
   }
 
   if (!isImmersiveExperience) {
-    console.log('[main] Not immersive, returning');
     return;
   }
 
@@ -119,14 +117,10 @@ async function handleIntroVideoEnded() {
 
   if (mainApp) {
     mainApp.classList.add('hidden');
-    console.log('[main] main-app hidden');
   }
 
   if (menuCarousel) {
-    console.log('[main] Calling menuCarousel.show()');
     menuCarousel.show();
-  } else {
-    console.warn('[main] menuCarousel is null');
   }
 }
 

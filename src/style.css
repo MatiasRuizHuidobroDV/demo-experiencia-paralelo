@@ -141,7 +141,7 @@ body {
 }
 
 .menu-carousel-section-inner {
-  min-height: 120vh;
+  min-height: 480vh;
   padding: 48px 24px;
   position: relative;
   display: flex;
@@ -153,7 +153,7 @@ body {
   position: relative;
   z-index: 2;
   width: 100%;
-  min-height: 400px;
+  min-height: 90vh;
   display: flex;
   align-items: center;
   justify-content: center;

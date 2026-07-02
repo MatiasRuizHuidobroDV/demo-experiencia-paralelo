@@ -7,14 +7,15 @@ export class Carousel3D {
     this.cards = [];
     this.currentRotation = 0;
     this.targetRotation = 0;
-    this.radius = 2.2;
+    this._velocity = 0;
+    this.radius = 2.6;
     this.cardWidth = 1.8;
     this.cardHeight = 2.4;
-    this._texturesLoaded = false;
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
     this.sceneLights = [];
     this._scene = null;
+    this._clickCallbacks = [];
   }
 
   addToScene(scene) {
@@ -36,18 +37,18 @@ export class Carousel3D {
   }
 
   _addLights() {
-    const ambient = new THREE.AmbientLight(0x6688cc, 0.7);
+    const ambient = new THREE.AmbientLight(0x6688cc, 0.6);
     this.sceneLights.push(ambient);
 
-    const key = new THREE.DirectionalLight(0xffeeee, 1.5);
+    const key = new THREE.DirectionalLight(0xffeeee, 1.2);
     key.position.set(3, 5, 5);
     this.sceneLights.push(key);
 
-    const fill = new THREE.DirectionalLight(0x4488ff, 0.6);
+    const fill = new THREE.DirectionalLight(0x4488ff, 0.5);
     fill.position.set(-4, 2, -2);
     this.sceneLights.push(fill);
 
-    const rim = new THREE.DirectionalLight(0x00adc8, 0.5);
+    const rim = new THREE.DirectionalLight(0x00adc8, 0.4);
     rim.position.set(0, -3, -4);
     this.sceneLights.push(rim);
 
@@ -63,55 +64,65 @@ export class Carousel3D {
 
     for (let i = 0; i < count; i++) {
       const angle = i * angleStep;
-      const x = this.radius * Math.sin(angle);
-      const z = this.radius * Math.cos(angle);
+      const t = count > 1 ? i / (count - 1) : 0.5;
+      const spiralRadius = this.radius * (1 - t * 0.45);
+      const yPos = -1.0 + t * 2.0;
+
+      const x = spiralRadius * Math.sin(angle);
+      const z = spiralRadius * Math.cos(angle);
 
       const geometry = new THREE.PlaneGeometry(this.cardWidth, this.cardHeight);
       const material = new THREE.MeshStandardMaterial({
-        color: 0x445577,
-        roughness: 0.4,
+        color: 0x222244,
+        roughness: 0.35,
         metalness: 0.1,
         side: THREE.DoubleSide,
-        emissive: 0x1a1a3a,
-        emissiveIntensity: 0.15,
       });
 
       const card = new THREE.Mesh(geometry, material);
-      card.position.set(x, 0, z);
+      card.position.set(x, yPos, z);
       card.rotation.y = -angle;
-      card.userData = { index: i, angle };
+      card.userData = { index: i, baseAngle: angle, baseY: yPos, baseRadius: spiralRadius };
 
-      const borderGeo = new THREE.EdgesGeometry(geometry);
       const borderMat = new THREE.LineBasicMaterial({
         color: 0x00adc8,
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.2,
       });
-      const border = new THREE.LineSegments(borderGeo, borderMat);
+      const border = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.PlaneGeometry(this.cardWidth, this.cardHeight)),
+        borderMat
+      );
       card.add(border);
 
       this.group.add(card);
       this.cards.push(card);
 
       if (this.artworkUrls[i]) {
-        textureLoader.load(
-          this.artworkUrls[i],
-          (texture) => {
-            material.map = texture;
-            material.color.set(0xffffff);
-            material.needsUpdate = true;
+        textureLoader.load(this.artworkUrls[i], (tex) => {
+          tex.colorSpace = THREE.SRGBColorSpace;
+
+          const imgAspect = tex.image.naturalWidth / tex.image.naturalHeight;
+          const planeAspect = this.cardWidth / this.cardHeight;
+
+          if (imgAspect > planeAspect) {
+            tex.repeat.x = planeAspect / imgAspect;
+            tex.repeat.y = 1;
+            tex.offset.x = (1 - tex.repeat.x) / 2;
+            tex.offset.y = 0;
+          } else {
+            tex.repeat.x = 1;
+            tex.repeat.y = imgAspect / planeAspect;
+            tex.offset.x = 0;
+            tex.offset.y = (1 - tex.repeat.y) / 2;
           }
-        );
+
+          material.map = tex;
+          material.color.set(0xffffff);
+          material.needsUpdate = true;
+        });
       }
     }
-
-    const debugGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
-    const debugMat = new THREE.MeshStandardMaterial({ color: 0xf5b53f, emissive: 0xf5b53f, emissiveIntensity: 0.5 });
-    const debugCube = new THREE.Mesh(debugGeo, debugMat);
-    debugCube.position.y = 1.8;
-    this.group.add(debugCube);
-
-    this._texturesLoaded = true;
   }
 
   setRotation(degrees) {
@@ -119,23 +130,33 @@ export class Carousel3D {
   }
 
   update(delta, elapsed) {
-    let diff = this.targetRotation - this.currentRotation;
-    diff = ((diff % 360) + 540) % 360 - 180;
+    const diff = ((this.targetRotation - this.currentRotation) % 360 + 540) % 360 - 180;
 
-    if (Math.abs(diff) > 0.0001) {
-      this.currentRotation += diff * Math.min(1, 8 * delta);
-      this.group.rotation.y = THREE.MathUtils.degToRad(this.currentRotation);
+    if (Math.abs(diff) > 0.5) {
+      this._velocity += diff * 1.8 * delta;
     }
+    this._velocity *= Math.pow(0.001, delta);
+    if (Math.abs(this._velocity) < 0.005 && Math.abs(diff) < 0.5) {
+      this._velocity = 0;
+    }
+    this.currentRotation += this._velocity * delta;
+    this.group.rotation.y = THREE.MathUtils.degToRad(this.currentRotation);
 
-    const glowPhase = Math.sin(elapsed * 1.5) * 0.5 + 0.5;
-    for (const card of this.cards) {
-      const borderLine = card.children.find(c => c.isLineSegments);
-      if (borderLine) {
-        borderLine.material.color.setHSL(
-          0.55 + glowPhase * 0.06,
-          0.8,
-          0.5 + glowPhase * 0.15
-        );
+    const count = this.cards.length;
+    for (let i = 0; i < count; i++) {
+      const card = this.cards[i];
+      const data = card.userData;
+      const cardAngle = data.baseAngle + THREE.MathUtils.degToRad(this.currentRotation);
+
+      const r = data.baseRadius + Math.sin(cardAngle * 0.3 + elapsed * 0.2) * 0.06;
+      card.position.x = r * Math.sin(cardAngle);
+      card.position.z = r * Math.cos(cardAngle);
+      card.position.y = data.baseY + Math.sin(cardAngle * 0.5 + elapsed * 0.15) * 0.06;
+      card.rotation.y = -cardAngle;
+
+      const border = card.children.find(c => c.isLineSegments);
+      if (border) {
+        border.material.opacity = 0.1 + 0.15 * (Math.sin(elapsed * 1.2 + i * 1.5) * 0.5 + 0.5);
       }
     }
   }

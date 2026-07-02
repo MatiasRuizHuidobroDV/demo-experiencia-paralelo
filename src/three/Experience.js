@@ -17,21 +17,17 @@ export class Experience {
   }
 
   init() {
-    console.log('[Experience] init - container:', this.container, 'size:', this.container.clientWidth, 'x', this.container.clientHeight);
     this.sceneManager.add(this.carousel);
     this.sceneManager.add(this.particles);
     this.sceneManager.add(this.neonTree);
 
     this._setupPointerEvents();
-    console.log('[Experience] init done');
   }
 
   start() {
     if (this._started) return;
     this._started = true;
-    console.log('[Experience] start');
     this.sceneManager.start();
-    console.log('[Experience] started, renderer canvas:', this.sceneManager.renderer.domElement);
   }
 
   stop() {

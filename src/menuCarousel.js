@@ -61,37 +61,23 @@ export class MenuCarousel {
     this._targetRotation = 0;
 
     if (!this.experience) {
-      try {
-        const wrapper = this.section.querySelector('.carousel-3d-wrapper');
-        if (wrapper) {
-          console.log('[MenuCarousel] Creating Experience, wrapper:', wrapper, 'size:', wrapper.clientWidth, 'x', wrapper.clientHeight);
-          this.experience = new Experience(wrapper, this.artworkUrls);
-          this.experience.init();
-          this.experience.onCarouselClick(() => this._onCarouselClick());
-          console.log('[MenuCarousel] Experience created and initialized');
-        } else {
-          console.warn('[MenuCarousel] No .carousel-3d-wrapper found');
-        }
-      } catch (err) {
-        console.error('[MenuCarousel] Failed to create Experience:', err);
+      const wrapper = this.section.querySelector('.carousel-3d-wrapper');
+      if (wrapper) {
+        this.experience = new Experience(wrapper, this.artworkUrls);
+        this.experience.init();
+        this.experience.onCarouselClick(() => this._onCarouselClick());
       }
     }
 
     this.experience?.start();
-    console.log('[MenuCarousel] Experience started');
     this.attachScrollListener();
 
     if (this.bgVideo) {
       if (!this._bgVideoLoaded) {
         this.bgVideo.src = new URL('./video/BackgroundMenu.mp4', import.meta.url).href;
         this._bgVideoLoaded = true;
-        console.log('[MenuCarousel] bgVideo src set to:', this.bgVideo.src);
       }
-      this.bgVideo.play().then(() => {
-        console.log('[MenuCarousel] bgVideo playing');
-      }).catch((e) => {
-        console.warn('[MenuCarousel] bgVideo play failed:', e);
-      });
+      this.bgVideo.play().catch(() => {});
     }
   }
 
