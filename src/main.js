@@ -5,6 +5,7 @@ import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
+import { clearAudioState } from './audioControl.js';
 
 const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
@@ -33,6 +34,7 @@ if (isImmersiveExperience && !isCarouselMode) {
     localStorage.removeItem('experiencia_' + i + '_complete');
   }
   localStorage.removeItem('experiencias_all_complete');
+  clearAudioState();
 
   for (let i = 0; i <= 1; i++) {
     localStorage.setItem('experiencia_' + i + '_complete', 'true');

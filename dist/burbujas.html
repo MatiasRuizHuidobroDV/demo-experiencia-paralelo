@@ -20,315 +20,122 @@
       height: 100vh;
     }
 
-    .back-btn {
+    .float-btn {
       position: fixed;
-      top: 24px;
-      left: 24px;
+      top: 0;
+      left: 0;
       z-index: 10;
-      background: rgba(255,255,255,0.04);
-      backdrop-filter: blur(4px);
-      border: 1px solid rgba(255,255,255,0.1);
-      color: rgba(255,255,255,0.4);
-      padding: 8px 18px;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(20,18,16,0.5);
+      border: 1.5px solid rgba(180,165,145,0.2);
+      color: rgba(200,185,165,0.55);
       font-family: 'Courier New', Courier, monospace;
-      font-size: 12px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
       cursor: pointer;
-      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      will-change: transform;
+      user-select: none;
+      transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease, border-color 0.4s ease;
+      box-shadow: 0 0 15px rgba(180,165,145,0.04), inset 0 0 10px rgba(180,165,145,0.02);
     }
 
-    .back-btn:hover {
-      background: rgba(255,255,255,0.08);
-      color: rgba(255,255,255,0.7);
-      border-color: rgba(255,255,255,0.2);
+    .float-btn:hover {
+      border-color: rgba(200,180,160,0.4);
+      color: rgba(220,200,180,0.85);
+      background: rgba(40,35,30,0.6);
+      box-shadow: 0 0 30px rgba(180,165,145,0.12), inset 0 0 30px rgba(180,165,145,0.05);
     }
 
-    .flashlight-hint {
-      position: fixed;
-      bottom: 40px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      color: rgba(255,255,255,0.12);
+    .float-btn-label {
+      position: relative;
+      z-index: 1;
+    }
+
+    .audio-btn {
+      background: transparent;
+      border: 1px solid rgba(180,165,145,0.2);
+      color: rgba(200,185,165,0.7);
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transition: all 0.3s ease;
       font-family: 'Courier New', Courier, monospace;
-      font-size: 11px;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      pointer-events: none;
-      animation: hint-pulse 3s ease-in-out infinite;
+      padding: 0;
     }
-
-    @keyframes hint-pulse {
-      0%, 100% { opacity: 0.12; }
-      50% { opacity: 0.3; }
+    .audio-btn:hover {
+      border-color: rgba(200,180,160,0.5);
+      color: rgba(220,200,180,0.9);
+    }
+    .audio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 60px;
+      height: 3px;
+      background: rgba(180,165,145,0.2);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    .audio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      cursor: pointer;
+    }
+    .audio-slider::-moz-range-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      border: none;
+      cursor: pointer;
+    }
+    .audio-time {
+      font-size: 11px;
+      color: rgba(200,185,165,0.5);
+      min-width: 32px;
+      text-align: center;
+      letter-spacing: 0.05em;
     }
   </style>
+  <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/burbujas-qxZLOH1z.js"></script>
+  <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/audioControl-CUZpdlqV.js">
 </head>
 <body>
-  <button class="back-btn" onclick="handleVolver()">← Volver</button>
-  <div class="flashlight-hint">Mueve el ratón para explorar</div>
   <canvas id="canvas"></canvas>
-  <script>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
 
-    const NOIR_COLORS = [
-      '#8a7a6a', '#6b5b4b', '#a09080', '#7a6a5a', '#5a4a3a', '#9a8a7a',
-      '#b0a090', '#4a3a2a',
-    ];
+  <button class="float-btn" id="btnA" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">A</span>
+  </button>
+  <button class="float-btn" id="btnB" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">B</span>
+  </button>
+  <button class="float-btn" id="btnC" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">C</span>
+  </button>
+  <button class="float-btn" id="btnD" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">D</span>
+  </button>
 
-    let W, H;
-
-    function resize() {
-      W = canvas.width = window.innerWidth;
-      H = canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    let mouse = { x: -9999, y: -9999 };
-    let prevMouse = { x: -9999, y: -9999 };
-    let mouseVel = { x: 0, y: 0 };
-    let flashlightFlicker = 0;
-
-    const MAX_RECORDED_EVENTS = 5000;
-    const RECORD_THROTTLE_MS = 33;
-    const recordedEvents = [];
-    const sessionStart = performance.now();
-    let lastRecordTime = 0;
-
-    function saveExperienciaData() {
-      const data = {
-        mouseEvents: recordedEvents,
-        keyEvents: [],
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-        completedAt: new Date().toISOString()
-      };
-      try {
-        localStorage.setItem('experiencia_3_data', JSON.stringify(data));
-        localStorage.setItem('experiencia_3_complete', 'true');
-        const allDone = [0, 1, 2, 3].every(function (i) {
-          return localStorage.getItem('experiencia_' + i + '_complete') === 'true';
-        });
-        if (allDone) {
-          window.location.href = 'obra-completa.html';
-        }
-      } catch (e) {
-        console.warn('Error saving experience data:', e);
-      }
-    }
-
-    function handleVolver() {
-      saveExperienciaData();
-      window.location.href = 'index.html?carousel=true';
-    }
-
-    document.addEventListener('mousemove', function (e) {
-      prevMouse.x = mouse.x;
-      prevMouse.y = mouse.y;
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-      mouseVel.x = mouse.x - prevMouse.x;
-      mouseVel.y = mouse.y - prevMouse.y;
-      flashlightFlicker = Math.random() * 0.04;
-
-      var now = performance.now();
-      if (now - lastRecordTime >= RECORD_THROTTLE_MS && recordedEvents.length < MAX_RECORDED_EVENTS) {
-        lastRecordTime = now;
-        recordedEvents.push({
-          x: e.clientX,
-          y: e.clientY,
-          timestamp: now - sessionStart
-        });
-      }
-    });
-
-    document.addEventListener('mouseleave', function () {
-      mouse.x = -9999;
-      mouse.y = -9999;
-      mouseVel.x = 0;
-      mouseVel.y = 0;
-    });
-
-    window.addEventListener('beforeunload', saveExperienciaData);
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) saveExperienciaData();
-    });
-
-    function createGrainData(w, h) {
-      var buffer = new Uint8Array(w * h);
-      for (var i = 0; i < buffer.length; i++) {
-        buffer[i] = Math.random() * 255;
-      }
-      return buffer;
-    }
-
-    var grainData = createGrainData(128, 128);
-
-    function drawFilmGrain() {
-      var imageData = ctx.createImageData(128, 128);
-      for (var i = 0; i < grainData.length; i++) {
-        var v = grainData[i] * 0.3;
-        imageData.data[i * 4] = v;
-        imageData.data[i * 4 + 1] = v;
-        imageData.data[i * 4 + 2] = v;
-        imageData.data[i * 4 + 3] = 20;
-      }
-      ctx.putImageData(imageData, 0, 0);
-    }
-
-    var grainSeed = 0;
-    function updateGrain() {
-      grainSeed = (grainSeed + 1) % 128;
-      for (var i = 0; i < grainData.length; i++) {
-        grainData[i] = Math.random() * 255;
-      }
-    }
-
-    class Particle {
-      constructor() {
-        this.radius = 4 + Math.random() * 16;
-        this.x = Math.random() * (W + this.radius * 2) - this.radius;
-        this.y = Math.random() * (H + this.radius * 2) - this.radius;
-        this.vx = (Math.random() - 0.5) * 0.2;
-        this.vy = (Math.random() - 0.5) * 0.2;
-        this.color = NOIR_COLORS[Math.floor(Math.random() * NOIR_COLORS.length)];
-        this.opacity = 0.08 + Math.random() * 0.2;
-        this.pulse = Math.random() * Math.PI * 2;
-        this.pulseSpeed = 0.1 + Math.random() * 0.2;
-        this.driftX = (Math.random() - 0.5) * 0.08;
-        this.driftY = (Math.random() - 0.5) * 0.08;
-        this.glowIntensity = 0.3 + Math.random() * 0.7;
-      }
-
-      update() {
-        this.pulse += this.pulseSpeed * 0.016;
-
-        this.vx += this.driftX * 0.002;
-        this.vy += this.driftY * 0.002;
-
-        var speed = Math.sqrt(mouseVel.x * mouseVel.x + mouseVel.y * mouseVel.y);
-        if (speed > 0.5 && mouse.x > -9999) {
-          var dx = this.x - mouse.x;
-          var dy = this.y - mouse.y;
-          var dist = Math.sqrt(dx * dx + dy * dy);
-          var maxDist = 280;
-          if (dist < maxDist && dist > 0) {
-            var strength = (1 - dist / maxDist) * Math.min(speed * 0.06, 3);
-            this.vx += mouseVel.x * 0.008 + (dx / dist) * strength * 0.3;
-            this.vy += mouseVel.y * 0.008 + (dy / dist) * strength * 0.3;
-          }
-        }
-
-        this.vx *= 0.99;
-        this.vy *= 0.99;
-
-        this.x += this.vx;
-        this.y += this.vy;
-
-        var margin = this.radius * 2;
-        if (this.x < -margin) this.x = W + margin;
-        if (this.x > W + margin) this.x = -margin;
-        if (this.y < -margin) this.y = H + margin;
-        if (this.y > H + margin) this.y = -margin;
-      }
-
-      draw() {
-        var pulseRadius = this.radius + Math.sin(this.pulse) * this.radius * 0.08;
-        var baseAlpha = this.opacity * (0.4 + 0.6 * Math.max(0, Math.sin(this.pulse + 1)));
-
-        var grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, pulseRadius);
-        grad.addColorStop(0, this.color + Math.floor(baseAlpha * 200).toString(16).padStart(2, '0'));
-        grad.addColorStop(0.3, this.color + Math.floor(baseAlpha * 120).toString(16).padStart(2, '0'));
-        grad.addColorStop(1, this.color + '00');
-
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, pulseRadius, 0, Math.PI * 2);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(this.x - pulseRadius * 0.12, this.y - pulseRadius * 0.12, pulseRadius * 0.25, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(220,210,190,' + (baseAlpha * 0.1) + ')';
-        ctx.fill();
-      }
-    }
-
-    var NUM_PARTICLES = 100;
-    var particles = [];
-
-    for (var i = 0; i < NUM_PARTICLES; i++) {
-      particles.push(new Particle());
-    }
-
-    var time = 0;
-
-    function animate() {
-      time += 0.016;
-      updateGrain();
-      ctx.clearRect(0, 0, W, H);
-
-      var bgGrad = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.6);
-      bgGrad.addColorStop(0, '#0a0a0d');
-      bgGrad.addColorStop(0.5, '#070709');
-      bgGrad.addColorStop(1, '#020203');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      for (var i = 0; i < particles.length; i++) {
-        particles[i].update();
-      }
-      for (var i = 0; i < particles.length; i++) {
-        particles[i].draw();
-      }
-
-      drawFilmGrain();
-
-      var flashlightDist = Math.sqrt(mouse.x * mouse.x + mouse.y * mouse.y);
-      var isOnScreen = mouse.x > 0 && mouse.x < W && mouse.y > 0 && mouse.y < H;
-
-      if (isOnScreen) {
-        var flicker = 1 - flashlightFlicker + 0.02;
-        var innerRadius = 40 * flicker;
-        var midRadius = 180 * flicker;
-        var outerRadius = 400 * flicker;
-
-        var lightGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, outerRadius);
-        lightGrad.addColorStop(0, 'rgba(0,0,0,0)');
-        lightGrad.addColorStop(innerRadius / outerRadius, 'rgba(0,0,0,0)');
-        lightGrad.addColorStop(midRadius / outerRadius, 'rgba(15,10,5,' + (0.3 * flicker) + ')');
-        lightGrad.addColorStop(1, 'rgba(0,0,0,' + (0.92 * flicker) + ')');
-        ctx.fillStyle = lightGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        var warmGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadius * 0.5);
-        warmGrad.addColorStop(0, 'rgba(180,150,100,0.02)');
-        warmGrad.addColorStop(1, 'rgba(180,150,100,0)');
-        ctx.fillStyle = warmGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.beginPath();
-        var beamGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadius * 0.3);
-        beamGrad.addColorStop(0, 'rgba(200,180,140,0.015)');
-        beamGrad.addColorStop(1, 'rgba(200,180,140,0)');
-        ctx.fillStyle = beamGrad;
-        ctx.fillRect(0, 0, W, H);
-      } else {
-        ctx.fillStyle = 'rgba(0,0,0,0.95)';
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      var vignetteGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.7);
-      vignetteGrad.addColorStop(0, 'rgba(0,0,0,0)');
-      vignetteGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
-      ctx.fillStyle = vignetteGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      requestAnimationFrame(animate);
-    }
-
-    animate();
-  </script>
 </body>
 </html>

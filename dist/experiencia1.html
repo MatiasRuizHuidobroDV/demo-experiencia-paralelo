@@ -137,9 +137,65 @@
       transform: translate(-50%, -50%);
       z-index: 4;
     }
+
+    .audio-btn {
+      background: transparent;
+      border: 1px solid rgba(180,165,145,0.2);
+      color: rgba(200,185,165,0.7);
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transition: all 0.3s ease;
+      font-family: 'Courier New', Courier, monospace;
+      padding: 0;
+    }
+    .audio-btn:hover {
+      border-color: rgba(200,180,160,0.5);
+      color: rgba(220,200,180,0.9);
+    }
+    .audio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 60px;
+      height: 3px;
+      background: rgba(180,165,145,0.2);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    .audio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      cursor: pointer;
+    }
+    .audio-slider::-moz-range-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      border: none;
+      cursor: pointer;
+    }
+    .audio-time {
+      font-size: 11px;
+      color: rgba(200,185,165,0.5);
+      min-width: 32px;
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
   </style>
-  <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/experiencia1-BHhH1bBs.js"></script>
+  <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/experiencia1-Y0cALHUv.js"></script>
   <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/audioControl-CUZpdlqV.js">
 </head>
 <body>
   <div class="video-container">

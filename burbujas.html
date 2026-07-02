@@ -20,65 +20,150 @@
       height: 100vh;
     }
 
-    .back-btn {
+    .float-btn {
       position: fixed;
-      top: 24px;
-      left: 24px;
+      top: 0;
+      left: 0;
       z-index: 10;
-      background: rgba(255,255,255,0.04);
-      backdrop-filter: blur(4px);
-      border: 1px solid rgba(255,255,255,0.1);
-      color: rgba(255,255,255,0.4);
-      padding: 8px 18px;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(20,18,16,0.5);
+      border: 1.5px solid rgba(180,165,145,0.2);
+      color: rgba(200,185,165,0.55);
       font-family: 'Courier New', Courier, monospace;
-      font-size: 12px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
       cursor: pointer;
-      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      will-change: transform;
+      user-select: none;
+      transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease, border-color 0.4s ease;
+      box-shadow: 0 0 15px rgba(180,165,145,0.04), inset 0 0 10px rgba(180,165,145,0.02);
     }
 
-    .back-btn:hover {
-      background: rgba(255,255,255,0.08);
-      color: rgba(255,255,255,0.7);
-      border-color: rgba(255,255,255,0.2);
+    .float-btn:hover {
+      border-color: rgba(200,180,160,0.4);
+      color: rgba(220,200,180,0.85);
+      background: rgba(40,35,30,0.6);
+      box-shadow: 0 0 30px rgba(180,165,145,0.12), inset 0 0 30px rgba(180,165,145,0.05);
     }
 
-    .flashlight-hint {
-      position: fixed;
-      bottom: 40px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      color: rgba(255,255,255,0.12);
+    .float-btn-label {
+      position: relative;
+      z-index: 1;
+    }
+
+    .audio-btn {
+      background: transparent;
+      border: 1px solid rgba(180,165,145,0.2);
+      color: rgba(200,185,165,0.7);
+      width: 30px;
+      height: 30px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transition: all 0.3s ease;
       font-family: 'Courier New', Courier, monospace;
-      font-size: 11px;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      pointer-events: none;
-      animation: hint-pulse 3s ease-in-out infinite;
+      padding: 0;
     }
-
-    @keyframes hint-pulse {
-      0%, 100% { opacity: 0.12; }
-      50% { opacity: 0.3; }
+    .audio-btn:hover {
+      border-color: rgba(200,180,160,0.5);
+      color: rgba(220,200,180,0.9);
+    }
+    .audio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 60px;
+      height: 3px;
+      background: rgba(180,165,145,0.2);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    .audio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      cursor: pointer;
+    }
+    .audio-slider::-moz-range-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: rgba(200,185,165,0.7);
+      border: none;
+      cursor: pointer;
+    }
+    .audio-time {
+      font-size: 11px;
+      color: rgba(200,185,165,0.5);
+      min-width: 32px;
+      text-align: center;
+      letter-spacing: 0.05em;
     }
   </style>
 </head>
 <body>
-  <button class="back-btn" onclick="handleVolver()">← Volver</button>
-  <div class="flashlight-hint">Mueve el ratón para explorar</div>
   <canvas id="canvas"></canvas>
-  <script>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
 
-    const NOIR_COLORS = [
+  <button class="float-btn" id="btnA" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">A</span>
+  </button>
+  <button class="float-btn" id="btnB" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">B</span>
+  </button>
+  <button class="float-btn" id="btnC" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">C</span>
+  </button>
+  <button class="float-btn" id="btnD" type="button">
+    <span class="float-btn-glow"></span>
+    <span class="float-btn-label">D</span>
+  </button>
+
+  <script type="module">
+    import {
+      initAudio, showAudio, playAudio, pauseAudio, saveAudioState, loadAudioState, seekAudio, clearAudioState
+    } from './src/audioControl.js';
+
+    const audioUrl = new URL('./src/audio/PROPUESTA DE AUDIO 1.mp3', import.meta.url).href;
+
+    var restoredState = loadAudioState();
+    if (restoredState) {
+      initAudio(audioUrl);
+      if (restoredState.volume !== undefined) {
+        var volSlider = document.getElementById('audioVolumeSlider');
+        if (volSlider) volSlider.value = restoredState.volume;
+      }
+      seekAudio(restoredState.time || 0);
+      showAudio();
+      if (restoredState.wasPlaying) {
+        playAudio();
+      }
+    }
+
+    var canvas = document.getElementById('canvas');
+    var ctx = canvas.getContext('2d');
+
+    var NOIR_COLORS = [
       '#8a7a6a', '#6b5b4b', '#a09080', '#7a6a5a', '#5a4a3a', '#9a8a7a',
       '#b0a090', '#4a3a2a',
     ];
 
-    let W, H;
+    var W, H;
 
     function resize() {
       W = canvas.width = window.innerWidth;
@@ -87,19 +172,19 @@
     window.addEventListener('resize', resize);
     resize();
 
-    let mouse = { x: -9999, y: -9999 };
-    let prevMouse = { x: -9999, y: -9999 };
-    let mouseVel = { x: 0, y: 0 };
-    let flashlightFlicker = 0;
+    var mouse = { x: -9999, y: -9999 };
+    var prevMouse = { x: -9999, y: -9999 };
+    var mouseVel = { x: 0, y: 0 };
+    var flashlightFlicker = 0;
 
-    const MAX_RECORDED_EVENTS = 5000;
-    const RECORD_THROTTLE_MS = 33;
-    const recordedEvents = [];
-    const sessionStart = performance.now();
-    let lastRecordTime = 0;
+    var MAX_RECORDED_EVENTS = 5000;
+    var RECORD_THROTTLE_MS = 33;
+    var recordedEvents = [];
+    var sessionStart = performance.now();
+    var lastRecordTime = 0;
 
     function saveExperienciaData() {
-      const data = {
+      var data = {
         mouseEvents: recordedEvents,
         keyEvents: [],
         viewport: { width: window.innerWidth, height: window.innerHeight },
@@ -108,7 +193,7 @@
       try {
         localStorage.setItem('experiencia_3_data', JSON.stringify(data));
         localStorage.setItem('experiencia_3_complete', 'true');
-        const allDone = [0, 1, 2, 3].every(function (i) {
+        var allDone = [0, 1, 2, 3].every(function (i) {
           return localStorage.getItem('experiencia_' + i + '_complete') === 'true';
         });
         if (allDone) {
@@ -119,7 +204,8 @@
       }
     }
 
-    function handleVolver() {
+    function handleComplete() {
+      saveAudioState();
       saveExperienciaData();
       window.location.href = 'index.html?carousel=true';
     }
@@ -151,9 +237,15 @@
       mouseVel.y = 0;
     });
 
-    window.addEventListener('beforeunload', saveExperienciaData);
+    window.addEventListener('beforeunload', function () {
+      saveAudioState();
+      saveExperienciaData();
+    });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) saveExperienciaData();
+      if (document.hidden) {
+        saveAudioState();
+        saveExperienciaData();
+      }
     });
 
     function createGrainData(w, h) {
@@ -262,6 +354,81 @@
       particles.push(new Particle());
     }
 
+    var floatBtns = [];
+    var btnElements = ['btnA', 'btnB', 'btnC', 'btnD'];
+
+    for (var i = 0; i < btnElements.length; i++) {
+      var el = document.getElementById(btnElements[i]);
+      el.addEventListener('click', handleComplete);
+
+      var angle = (i / btnElements.length) * Math.PI * 2 + Math.random() * 0.5;
+      var dist = 80 + Math.random() * 120;
+
+      floatBtns.push({
+        el: el,
+        x: W / 2 + Math.cos(angle) * dist,
+        y: H / 2 + Math.sin(angle) * dist,
+        vx: (Math.random() - 0.5) * 0.05,
+        vy: (Math.random() - 0.5) * 0.05,
+        driftX: (Math.random() - 0.5) * 0.02,
+        driftY: (Math.random() - 0.5) * 0.02,
+        visible: true,
+      });
+    }
+
+    var FLASHLIGHT_REVEAL_DIST = 260;
+
+    function updateFloatBtns() {
+      for (var i = 0; i < floatBtns.length; i++) {
+        var b = floatBtns[i];
+
+        b.vx += b.driftX * 0.001;
+        b.vy += b.driftY * 0.001;
+
+        if (mouse.x > -9999) {
+          var dx = b.x - mouse.x;
+          var dy = b.y - mouse.y;
+          var distM = Math.sqrt(dx * dx + dy * dy);
+          var maxDist = 200;
+          if (distM < maxDist && distM > 0) {
+            var strength = (1 - distM / maxDist) * 0.15;
+            b.vx += (dx / distM) * strength * 0.02;
+            b.vy += (dy / distM) * strength * 0.02;
+          }
+        }
+
+        b.vx *= 0.98;
+        b.vy *= 0.98;
+
+        b.x += b.vx;
+        b.y += b.vy;
+
+        var halfSize = 32;
+        if (b.x < halfSize) { b.x = halfSize; b.vx *= -0.5; }
+        if (b.x > W - halfSize) { b.x = W - halfSize; b.vx *= -0.5; }
+        if (b.y < halfSize) { b.y = halfSize; b.vy *= -0.5; }
+        if (b.y > H - halfSize) { b.y = H - halfSize; b.vy *= -0.5; }
+
+        var distToMouse = Math.sqrt((b.x - mouse.x) * (b.x - mouse.x) + (b.y - mouse.y) * (b.y - mouse.y));
+        var revealed = mouse.x > -9999 && distToMouse < FLASHLIGHT_REVEAL_DIST;
+        if (revealed !== b.visible) {
+          b.visible = revealed;
+          b.el.style.pointerEvents = revealed ? 'auto' : 'none';
+        }
+        if (revealed) {
+          b.el.style.opacity = '1';
+          b.el.style.transform = 'translate3d(' + (b.x - 32) + 'px, ' + (b.y - 32) + 'px, 0) scale(1.15)';
+          b.el.style.boxShadow = '0 0 40px rgba(200,180,160,0.35), 0 0 80px rgba(200,180,160,0.15), inset 0 0 30px rgba(200,180,160,0.12)';
+          b.el.style.borderColor = 'rgba(220,200,180,0.6)';
+        } else {
+          b.el.style.opacity = '0.6';
+          b.el.style.transform = 'translate3d(' + (b.x - 32) + 'px, ' + (b.y - 32) + 'px, 0) scale(1)';
+          b.el.style.boxShadow = '0 0 20px rgba(180,165,145,0.2), inset 0 0 12px rgba(180,165,145,0.08)';
+          b.el.style.borderColor = 'rgba(180,165,145,0.15)';
+        }
+      }
+    }
+
     var time = 0;
 
     function animate() {
@@ -283,9 +450,10 @@
         particles[i].draw();
       }
 
+      updateFloatBtns();
+
       drawFilmGrain();
 
-      var flashlightDist = Math.sqrt(mouse.x * mouse.x + mouse.y * mouse.y);
       var isOnScreen = mouse.x > 0 && mouse.x < W && mouse.y > 0 && mouse.y < H;
 
       if (isOnScreen) {
@@ -302,13 +470,13 @@
         ctx.fillStyle = lightGrad;
         ctx.fillRect(0, 0, W, H);
 
-        var warmGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadius * 0.5);
+        var midRadiusHalf = midRadius * 0.5;
+        var warmGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadiusHalf);
         warmGrad.addColorStop(0, 'rgba(180,150,100,0.02)');
         warmGrad.addColorStop(1, 'rgba(180,150,100,0)');
         ctx.fillStyle = warmGrad;
         ctx.fillRect(0, 0, W, H);
 
-        ctx.beginPath();
         var beamGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadius * 0.3);
         beamGrad.addColorStop(0, 'rgba(200,180,140,0.015)');
         beamGrad.addColorStop(1, 'rgba(200,180,140,0)');

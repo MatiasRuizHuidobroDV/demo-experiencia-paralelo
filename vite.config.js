@@ -11,6 +11,7 @@ export default defineConfig({
         burbujas: resolve(__dirname, 'burbujas.html'),
         obraCompleta: resolve(__dirname, 'obra-completa.html'),
         experiencia1: resolve(__dirname, 'experiencia1.html'),
+        experiencia2: resolve(__dirname, 'experiencia2.html'),
       },
     },
   },

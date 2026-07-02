@@ -22,7 +22,8 @@
     body {
       background: #0a0a0f;
     }
-    .panel.hidden { display: none; }
+    #processing-panel.hidden,
+    #result-panel.hidden { display: none; }
     #result-panel { display: flex; flex-direction: column; align-items: center; }
     #processing-panel {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -39,9 +40,11 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .canvas-wrapper { width: 100%; max-width: 1000px; margin: 0 auto; }
     .controls { margin: 1rem 0; }
+
   </style>
 </head>
 <body>
+  <button id="resetFullBtn" class="ghost" title="Reiniciar experiencia">↻</button>
   <div class="app">
     <header>
       <div class="hero">
@@ -72,7 +75,7 @@
 
   <script type="module">
     import { fitCanvasToViewportExport } from './src/ui.js';
-    import { mulberry32 } from './src/behaviorAnalysis.js';
+    import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './src/behaviorAnalysis.js';
     import { generatePalette, generateComposition } from './src/compositionService.js';
     import { renderComposition, animateBuildComposition } from './src/renderService.js';
     import { downloadPNG, downloadSVG } from './src/downloadService.js';
@@ -108,34 +111,107 @@
       }
     }
 
+    function loadAndMergeExperienceData() {
+      const allMouseEvents = [];
+      const allKeyEvents = [];
+      let loadedAny = false;
+
+      for (let i = 0; i < 4; i++) {
+        try {
+          const raw = localStorage.getItem('experiencia_' + i + '_data');
+          if (!raw) continue;
+          const data = JSON.parse(raw);
+          loadedAny = true;
+
+          if (data.mouseEvents && data.mouseEvents.length) {
+            const mouseOffset = allMouseEvents.length
+              ? allMouseEvents[allMouseEvents.length - 1].timestamp + 1
+              : 0;
+            const firstTs = data.mouseEvents[0].timestamp;
+            for (const e of data.mouseEvents) {
+              allMouseEvents.push({
+                x: e.x,
+                y: e.y,
+                timestamp: mouseOffset + (e.timestamp - firstTs)
+              });
+            }
+          }
+
+          if (data.keyEvents && data.keyEvents.length) {
+            const keyOffset = allKeyEvents.length
+              ? allKeyEvents[allKeyEvents.length - 1].timestamp + 1
+              : 0;
+            const firstTs = data.keyEvents[0].timestamp;
+            for (const e of data.keyEvents) {
+              allKeyEvents.push({
+                key: e.key,
+                keyType: e.keyType || 'character',
+                timestamp: keyOffset + (e.timestamp - firstTs)
+              });
+            }
+          }
+        } catch (e) {
+          console.warn('Error loading experience ' + i + ' data:', e);
+        }
+      }
+
+      return { mouseEvents: allMouseEvents, keyEvents: allKeyEvents, loadedAny };
+    }
+
     async function generateCombinedArt() {
       showProcessing();
 
-      const seed = await (async function () {
-        const encoder = new TextEncoder();
-        const data = encoder.encode(Math.random().toString());
-        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        return hashArray.reduce((acc, b) => (acc * 256 + b) % 2147483647, 0);
-      })();
+      const { mouseEvents, keyEvents, loadedAny } = loadAndMergeExperienceData();
 
+      if (!loadedAny) {
+        const seed = await (async function () {
+          const encoder = new TextEncoder();
+          const data = encoder.encode(Math.random().toString());
+          const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return hashArray.reduce((acc, b) => (acc * 256 + b) % 2147483647, 0);
+        })();
+
+        const rng = mulberry32(seed);
+
+        const profile = {
+          energy: rng(),
+          stability: rng(),
+          impulsiveness: rng(),
+          exploration: rng()
+        };
+
+        const palette = generatePalette(profile);
+
+        const dummyData = { mouseEvents: [], keyEvents: [] };
+        const features = {
+          mouse: analyzeBehavior({ mouseEvents: [], keyEvents: [] }).mouse,
+          keyboard: analyzeBehavior({ mouseEvents: [], keyEvents: [] }).keyboard
+        };
+
+        const composition = generateComposition(dummyData, features, profile, rng, palette, canvas.width, canvas.height);
+
+        currentComposition = composition;
+        currentMetadata = { seed, profile };
+
+        renderComposition(ctx, composition);
+        showResult();
+
+        if (buildAnimationCancel) buildAnimationCancel();
+        buildAnimationCancel = animateBuildComposition(ctx, composition, palette);
+
+        clearExperienceStorage();
+        return;
+      }
+
+      const data = { mouseEvents, keyEvents };
+      const features = analyzeBehavior(data);
+      const profile = computeBehaviorProfile(features);
+      const seed = await computeSeed(profile);
       const rng = mulberry32(seed);
-
-      const profile = {
-        energy: rng(),
-        stability: rng(),
-        impulsiveness: rng(),
-        exploration: rng()
-      };
-
       const palette = generatePalette(profile);
 
-      const dummyData = {
-        mouseEvents: [],
-        keyEvents: []
-      };
-
-      const composition = generateComposition(dummyData, {}, profile, rng, palette, canvas.width, canvas.height);
+      const composition = generateComposition(data, features, profile, rng, palette, canvas.width, canvas.height);
 
       currentComposition = composition;
       currentMetadata = { seed, profile };
@@ -164,6 +240,18 @@
     restartBtn.addEventListener('click', function () {
       window.location.href = 'index.html?carousel=true';
     });
+
+    var resetFullBtn = document.getElementById('resetFullBtn');
+    if (resetFullBtn) {
+      resetFullBtn.addEventListener('click', function () {
+        for (var i = 0; i < 4; i++) {
+          localStorage.removeItem('experiencia_' + i + '_data');
+          localStorage.removeItem('experiencia_' + i + '_complete');
+        }
+        localStorage.removeItem('experiencias_all_complete');
+        window.location.href = 'index.html';
+      });
+    }
 
     generateCombinedArt();
   </script>

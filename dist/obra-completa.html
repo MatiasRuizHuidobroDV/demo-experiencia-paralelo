@@ -21,7 +21,8 @@
     body {
       background: #0a0a0f;
     }
-    .panel.hidden { display: none; }
+    #processing-panel.hidden,
+    #result-panel.hidden { display: none; }
     #result-panel { display: flex; flex-direction: column; align-items: center; }
     #processing-panel {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -38,13 +39,15 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     .canvas-wrapper { width: 100%; max-width: 1000px; margin: 0 auto; }
     .controls { margin: 1rem 0; }
+
   </style>
-  <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/obraCompleta-x6WVdzp6.js"></script>
+  <script type="module" crossorigin src="/demo-experiencia-paralelo/assets/obraCompleta-Ctyj9mJl.js"></script>
   <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/modulepreload-polyfill-B5Qt9EMX.js">
-  <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/downloadService-DT30iMiM.js">
-  <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/downloadService-D5vQbmGN.css">
+  <link rel="modulepreload" crossorigin href="/demo-experiencia-paralelo/assets/downloadService-oIJ9nwJn.js">
+  <link rel="stylesheet" crossorigin href="/demo-experiencia-paralelo/assets/style-BH2N5jd5.css">
 </head>
 <body>
+  <button id="resetFullBtn" class="ghost" title="Reiniciar experiencia">↻</button>
   <div class="app">
     <header>
       <div class="hero">

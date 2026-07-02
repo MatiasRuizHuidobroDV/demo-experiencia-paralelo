@@ -25,6 +25,18 @@ export class MenuCarousel {
       });
     }
 
+    const resetBtn = document.getElementById('resetBtn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        for (let i = 0; i < 4; i++) {
+          localStorage.removeItem('experiencia_' + i + '_data');
+          localStorage.removeItem('experiencia_' + i + '_complete');
+        }
+        localStorage.removeItem('experiencias_all_complete');
+        window.location.href = 'index.html';
+      });
+    }
+
     if (this.section) {
       this.section.classList.add('hidden');
     }
@@ -135,7 +147,7 @@ export class MenuCarousel {
   _updateFinalizarBtn() {
     const btn = document.getElementById('finalizarBtn');
     if (!btn) return;
-    const allDone = [0, 1].every(i =>
+    const allDone = [0, 1, 2, 3].every(i =>
       localStorage.getItem('experiencia_' + i + '_complete') === 'true'
     );
     btn.classList.toggle('hidden', !allDone);
@@ -162,7 +174,9 @@ export class MenuCarousel {
   }
 
   _onCarouselClick(index) {
-    if (index === 3) {
+    if (index === 2) {
+      window.location.href = 'experiencia2.html';
+    } else if (index === 3) {
       window.location.href = 'experiencia1.html';
     } else {
       window.location.href = `demo.html?artwork=${index}`;
