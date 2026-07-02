@@ -153,12 +153,23 @@ body {
   position: relative;
   z-index: 2;
   width: 100%;
-  flex: 1;
+  min-height: 400px;
   display: flex;
   align-items: center;
   justify-content: center;
-  perspective: 1200px;
-  margin-top: -10vh;
+  overflow: visible;
+}
+
+.carousel-3d-wrapper canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute;
+  inset: 0;
+}
+
+.carousel-3d {
+  display: none;
 }
 
 .menu-scroll-indicator {
