@@ -74,6 +74,10 @@ function setupDemoApp() {
 function setupImmersiveApp() {
   const mainApp = document.getElementById('main-app');
 
+  // Experiencias 0 y 1 aún no desarrolladas — se marcan como completadas automáticamente
+  localStorage.setItem('experiencia_0_complete', 'true');
+  localStorage.setItem('experiencia_1_complete', 'true');
+
   dom.startButton.addEventListener('click', startCaptureFromCarousel);
   dom.restartButton.addEventListener('click', resetImmersiveApp);
   dom.downloadPngButton.addEventListener('click', downloadPng);
@@ -193,7 +197,7 @@ function saveExperienciaData(data) {
   try {
     localStorage.setItem('experiencia_' + idx + '_data', JSON.stringify(expData));
     localStorage.setItem('experiencia_' + idx + '_complete', 'true');
-    const allDone = [0, 1].every(i =>
+    const allDone = [0, 1, 2, 3].every(i =>
       localStorage.getItem('experiencia_' + i + '_complete') === 'true'
     );
     if (allDone) {
