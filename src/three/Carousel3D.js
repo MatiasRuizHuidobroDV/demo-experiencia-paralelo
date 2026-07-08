@@ -10,7 +10,7 @@ export class Carousel3D {
     this.currentRotation = 0;
     this.targetRotation = 0;
     this._velocity = 0;
-    this.radius = 3.6;
+    this.radius = 2.5;
     this.cardWidth = 4.0;
     this.cardHeight = 5.2;
     this._raycaster = new THREE.Raycaster();
