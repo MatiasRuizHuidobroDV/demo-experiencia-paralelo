@@ -18,12 +18,34 @@ let buildAnimationCancel = null;
 let captureService = null;
 let menuCarousel = null;
 
-const artworkUrls = [
-  new URL('./img/cisnes-que-se-reflejan-como-elefantes-dali.webp', import.meta.url).href,
-  new URL('./img/de-chirico-l-enigme-de-l-heure.webp', import.meta.url).href,
-  new URL('./img/remedios-varo_papillaestellar.webp', import.meta.url).href,
-  new URL('./img/Umberto_Boccioni_The_Street_Enters_the_House.jpg', import.meta.url).href,
+const artworks = [
+  {
+    url: new URL('./img/cisnes-que-se-reflejan-como-elefantes-dali.webp', import.meta.url).href,
+    title: 'Swans Reflecting Elephants',
+    author: 'Salvador Dalí',
+    year: '1937'
+  },
+  {
+    url: new URL('./img/de-chirico-l-enigme-de-l-heure.webp', import.meta.url).href,
+    title: 'The Enigma of an Hour',
+    author: 'Giorgio de Chirico',
+    year: '1911'
+  },
+  {
+    url: new URL('./img/remedios-varo_papillaestellar.webp', import.meta.url).href,
+    title: 'Papilla Estelar',
+    author: 'Remedios Varo',
+    year: '1958'
+  },
+  {
+    url: new URL('./img/Umberto_Boccioni_The_Street_Enters_the_House.jpg', import.meta.url).href,
+    title: 'The Street Enters the House',
+    author: 'Umberto Boccioni',
+    year: '1911'
+  },
 ];
+
+const artworkUrls = artworks.map(a => a.url);
 
 const isImmersiveExperience = !!document.getElementById('menu-carousel-section');
 const isCarouselMode = new URLSearchParams(window.location.search).has('carousel');
@@ -92,7 +114,7 @@ function setupImmersiveApp() {
     }
   });
 
-  menuCarousel = new MenuCarousel(artworkUrls);
+  menuCarousel = new MenuCarousel(artworkUrls, artworks);
 
   if (isCarouselMode) {
     if (introOverlay) introOverlay.classList.add('ended');

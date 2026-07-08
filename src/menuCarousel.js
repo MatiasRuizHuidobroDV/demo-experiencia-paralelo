@@ -1,10 +1,11 @@
 import { Experience } from './three/Experience.js';
 
 export class MenuCarousel {
-  constructor(artworkUrls = []) {
+  constructor(artworkUrls = [], artworks = []) {
     this.section = document.getElementById('menu-carousel-section');
     this.bgVideo = document.getElementById('menu-background-video');
     this.artworkUrls = artworkUrls;
+    this.artworks = artworks;
     this.experience = null;
 
     this._targetRotation = 0;
@@ -75,6 +76,25 @@ export class MenuCarousel {
     if (this.experience) {
       this.experience.setRotation(this._wheelAccumulator);
     }
+    this._updateArtworkLabel();
+  }
+
+  _updateArtworkLabel() {
+    const label = document.getElementById('artwork-label');
+    const titleEl = document.getElementById('artwork-title');
+    const authorEl = document.getElementById('artwork-author');
+    const yearEl = document.getElementById('artwork-year');
+    if (!label || !titleEl || !this.artworks.length) return;
+
+    const count = this.artworks.length;
+    const angleStep = 360 / count;
+    const frontIndex = ((Math.round(-this._wheelAccumulator / angleStep) % count) + count) % count;
+    const artwork = this.artworks[frontIndex];
+
+    titleEl.textContent = artwork.title;
+    authorEl.textContent = artwork.author;
+    yearEl.textContent = artwork.year;
+    label.classList.add('visible');
   }
 
   show() {
@@ -99,6 +119,7 @@ export class MenuCarousel {
     this.experience?.carousel.resetRotation();
     this.experience?.start();
     this._attachHandlers();
+    this._updateArtworkLabel();
 
     if (this.bgVideo) {
       if (!this._bgVideoLoaded) {
