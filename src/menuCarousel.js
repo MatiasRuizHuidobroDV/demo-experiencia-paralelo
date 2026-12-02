@@ -1,4 +1,10 @@
 import { Experience } from './three/Experience.js';
+import {
+  showPasswordScreen,
+  isPasswordScreenUnlocked,
+  clearPasswordScreenUnlocked,
+  PASSWORD_GATED_CAROUSEL_INDEX
+} from './passwordScreen.js';
 
 export class MenuCarousel {
   constructor(artworkUrls = [], artworks = []) {
@@ -33,6 +39,7 @@ export class MenuCarousel {
           localStorage.removeItem('experiencia_' + i + '_complete');
         }
         localStorage.removeItem('experiencias_all_complete');
+        clearPasswordScreenUnlocked();
         window.location.href = 'index.html';
       });
     }
@@ -160,6 +167,20 @@ export class MenuCarousel {
   }
 
   _onCarouselClick(index) {
+    // Password screen: transitional state before a specific navigation choice.
+    // Shown once; successful entry persists (localStorage + sessionStorage).
+    if (index === PASSWORD_GATED_CAROUSEL_INDEX && !isPasswordScreenUnlocked()) {
+      showPasswordScreen({
+        trigger: { type: 'carousel', index },
+        onSuccess: () => this._navigateToExperience(index)
+      });
+      return;
+    }
+
+    this._navigateToExperience(index);
+  }
+
+  _navigateToExperience(index) {
     if (index === 2) {
       window.location.href = 'experiencia2.html';
     } else if (index === 3) {

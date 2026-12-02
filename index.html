@@ -14,6 +14,31 @@
       </div>
     </div>
 
+    <!-- Password screen — transitional state (Noir-Immersive): full viewport, centered, single pill element -->
+    <div
+      id="password-screen"
+      class="password-screen hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ingresa tu contraseña"
+      aria-hidden="true"
+      lang="es"
+    >
+      <input
+        id="passwordScreenInput"
+        class="password-entry secondary"
+        title="Ingresa tu contraseña"
+        type="password"
+        placeholder="Ingresa tu contraseña"
+        aria-label="Ingresa tu contraseña"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
+      <span class="sr-only">Ingresa tu contraseña</span>
+    </div>
+
     <div class="app" id="main-app">
       <header>
         <div class="hero">

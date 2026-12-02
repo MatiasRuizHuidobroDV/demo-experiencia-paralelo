@@ -1,4 +1,4 @@
-﻿import { dom, showIntroPanel, showCapturePanel, showProcessingPanel, showResultPanel, setCaptureStatus, setCaptureTime, setCaptureProgress, clearCanvas, getLogicalSize } from './ui.js';
+import { dom, showIntroPanel, showCapturePanel, showProcessingPanel, showResultPanel, setCaptureStatus, setCaptureTime, setCaptureProgress, clearCanvas, getLogicalSize } from './ui.js';
 import { CaptureService } from './captureService.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
@@ -6,6 +6,7 @@ import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
 import { clearAudioState } from './audioControl.js';
+import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
 
 const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
@@ -57,6 +58,7 @@ if (isImmersiveExperience && !isCarouselMode) {
   }
   localStorage.removeItem('experiencias_all_complete');
   clearAudioState();
+  clearPasswordScreenUnlocked();
 }
 
 function initializeApp() {
@@ -84,13 +86,16 @@ function setupDemoApp() {
 
   const hasArtworkParam = new URLSearchParams(window.location.search).has('artwork');
 
-  if (hasArtworkParam) {
-    if (introOverlay) introOverlay.classList.add('ended');
-  } else {
-    setupIntroVideo();
-  }
-
   showIntroPanel();
+
+  // Password screen greets the user BEFORE the intro video; proceed after success.
+  greetWithPassword(() => {
+    if (hasArtworkParam) {
+      if (introOverlay) introOverlay.classList.add('ended');
+    } else {
+      setupIntroVideo();
+    }
+  });
 }
 
 function setupImmersiveApp() {
@@ -123,9 +128,21 @@ function setupImmersiveApp() {
     return;
   }
 
-  setupIntroVideo();
-
   document.addEventListener('carousel-start', startCaptureFromCarousel);
+
+  // Password screen greets the user BEFORE the intro video; proceed after success.
+  greetWithPassword(() => {
+    setupIntroVideo();
+  });
+}
+
+function greetWithPassword(then) {
+  showPasswordScreen({
+    trigger: 'app-start',
+    onSuccess: () => {
+      if (then) then();
+    }
+  });
 }
 
 function setupIntroVideo() {

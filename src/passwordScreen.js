@@ -1,0 +1,353 @@
+// ---------------------------------------------------------------------------
+// Password screen — transitional state in the app flow ("Noir-Immersive").
+//
+// A full-viewport, solid deep-dark (#0f1218) screen whose only element is a
+// rounded, pill-shaped password input styled like the project's standard
+// buttons (see src/style.css `button`, `.secondary`, `.password-entry`).
+//
+// Vanilla JS only. No frameworks. Spanish UI (lang="es").
+//
+// Flow integration:
+//   showPasswordScreen({ onSuccess, onCancel, force, trigger }) shows the
+//   transition; a listener on the element validates `input`/`click` (and
+//   Enter); on success the state is persisted in BOTH sessionStorage and
+//   localStorage under PASSWORD_SCREEN_STORAGE_KEY, a CustomEvent is
+//   dispatched, the screen fades out (CSS opacity transition + rAF), and
+//   `onSuccess` runs to continue the existing flow.
+//
+// Validation:
+//   validatePassword(value, expected?) — trims, exact match against
+//   the expected password. The expected password resolves (in order) from
+//   window.PASSWORD_SCREEN_PASSWORD, localStorage[PASSWORD_SCREEN_EXPECTED_KEY],
+//   or DEFAULT_PASSWORD. `expected` can be passed explicitly for testing.
+//   (Integration point: swap DEFAULT_PASSWORD / storage for a real credential.)
+// ---------------------------------------------------------------------------
+
+export const PASSWORD_SCREEN_ID = 'password-screen';
+export const PASSWORD_INPUT_ID = 'passwordScreenInput';
+export const PASSWORD_SCREEN_TEXT = 'Ingresa tu contraseña';
+
+// persistence (localStorage + sessionStorage, transmedia flow)
+export const PASSWORD_SCREEN_STORAGE_KEY = 'passwordScreenUnlocked';
+export const PASSWORD_SCREEN_SESSION_KEY = 'passwordScreenUnlocked';
+export const PASSWORD_SCREEN_UNLOCKED_VALUE = 'true';
+export const PASSWORD_SCREEN_EXPECTED_KEY = 'passwordScreenExpected';
+
+// expected password (integration point — set window.PASSWORD_SCREEN_PASSWORD
+// or localStorage[PASSWORD_SCREEN_EXPECTED_KEY] to override at runtime)
+export const DEFAULT_PASSWORD = 'PARALELO';
+export const PASSWORD_SCREEN_PASSWORD = DEFAULT_PASSWORD;
+
+// which carousel navigation choice triggers the transition (menuCarousel.js)
+export const PASSWORD_GATED_CAROUSEL_INDEX = 3;
+
+// fade timing (ms) — keep in sync with CSS `--password-fade`
+export const DEFAULT_FADE_MS = 350;
+
+const boundInputs = new WeakSet();
+let active = null; // current pending request: {screen,input,onSuccess,onCancel,resolve,settled,fadeMs,trigger}
+
+// --------------------------------------------------------------------------
+// storage helpers (safe in private-mode / disabled storage)
+// --------------------------------------------------------------------------
+function safeStorage(name) {
+  try { return typeof window !== 'undefined' ? window[name] : null; } catch { return null; }
+}
+function storageGet(store, key) { try { return store ? store.getItem(key) : null; } catch { return null; } }
+function storageSet(store, key, value) { try { if (store) store.setItem(key, value); } catch { /* noop */ } }
+function storageRemove(store, key) { try { if (store) store.removeItem(key); } catch { /* noop */ } }
+
+export function isPasswordScreenUnlocked() {
+  const session = safeStorage('sessionStorage');
+  const local = safeStorage('localStorage');
+  return storageGet(session, PASSWORD_SCREEN_SESSION_KEY) === PASSWORD_SCREEN_UNLOCKED_VALUE
+    || storageGet(local, PASSWORD_SCREEN_STORAGE_KEY) === PASSWORD_SCREEN_UNLOCKED_VALUE;
+}
+
+export function markPasswordScreenUnlocked() {
+  storageSet(safeStorage('sessionStorage'), PASSWORD_SCREEN_SESSION_KEY, PASSWORD_SCREEN_UNLOCKED_VALUE);
+  storageSet(safeStorage('localStorage'), PASSWORD_SCREEN_STORAGE_KEY, PASSWORD_SCREEN_UNLOCKED_VALUE);
+}
+
+export function clearPasswordScreenUnlocked() {
+  storageRemove(safeStorage('sessionStorage'), PASSWORD_SCREEN_SESSION_KEY);
+  storageRemove(safeStorage('localStorage'), PASSWORD_SCREEN_STORAGE_KEY);
+}
+
+// --------------------------------------------------------------------------
+// validation
+// --------------------------------------------------------------------------
+export function resolveExpectedPassword() {
+  try {
+    if (typeof window !== 'undefined'
+      && typeof window.PASSWORD_SCREEN_PASSWORD === 'string'
+      && window.PASSWORD_SCREEN_PASSWORD.length > 0) {
+      return window.PASSWORD_SCREEN_PASSWORD;
+    }
+  } catch { /* noop */ }
+  const stored = storageGet(safeStorage('localStorage'), PASSWORD_SCREEN_EXPECTED_KEY);
+  if (typeof stored === 'string' && stored.length > 0) return stored;
+  return DEFAULT_PASSWORD;
+}
+
+/**
+ * Validate a password attempt.
+ * @param {string} value raw input
+ * @param {string} [expected] override; defaults to resolveExpectedPassword()
+ * @returns {boolean}
+ */
+export function validatePassword(value, expected = resolveExpectedPassword()) {
+  if (typeof value !== 'string') return false;
+  const candidate = value.trim();
+  if (candidate.length === 0) return false;
+  // no expected configured -> any non-empty password is accepted
+  if (expected === null || expected === undefined) return true;
+  const target = String(expected).trim();
+  if (target.length === 0) return true;
+  return candidate === target;
+}
+
+// --------------------------------------------------------------------------
+// motion / events
+// --------------------------------------------------------------------------
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch { return false; }
+}
+
+function dispatchScreenEvent(name, detail) {
+  try {
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+      document.dispatchEvent(new CustomEvent(name, { detail }));
+    }
+  } catch { /* noop */ }
+}
+
+// --------------------------------------------------------------------------
+// DOM
+// --------------------------------------------------------------------------
+function getScreen() {
+  return typeof document !== 'undefined' ? document.getElementById(PASSWORD_SCREEN_ID) : null;
+}
+
+function getInput(screen) {
+  const root = screen || getScreen();
+  if (root && typeof root.querySelector === 'function') {
+    const inside = root.querySelector('#' + PASSWORD_INPUT_ID);
+    if (inside) return inside;
+  }
+  return typeof document !== 'undefined' ? document.getElementById(PASSWORD_INPUT_ID) : null;
+}
+
+function clearFeedback(input) {
+  if (!input) return;
+  input.classList.remove('is-valid', 'is-invalid');
+}
+
+function updateFeedback(input) {
+  if (!input) return;
+  const value = input.value || '';
+  const ok = validatePassword(value);
+  input.classList.toggle('is-valid', ok);
+  input.classList.toggle('is-invalid', !ok && value.trim().length > 0);
+}
+
+// --------------------------------------------------------------------------
+// listeners: `input`, `click`, Enter
+// --------------------------------------------------------------------------
+function attachListeners(screen, input) {
+  if (!input || boundInputs.has(input)) return;
+  boundInputs.add(input);
+
+  input.addEventListener('input', () => {
+    updateFeedback(input);
+    if (active && !active.settled && validatePassword(input.value)) {
+      attemptComplete();
+    }
+  });
+
+  input.addEventListener('click', () => {
+    // requirement: listen for input/click
+    updateFeedback(input);
+    if (active && !active.settled && validatePassword(input.value)) {
+      attemptComplete();
+    }
+  });
+
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      attemptComplete();
+    }
+  });
+}
+
+function attemptComplete() {
+  if (!active || active.settled) return;
+  const { input } = active;
+  if (validatePassword(input ? input.value : '')) {
+    complete();
+  } else {
+    updateFeedback(input);
+  }
+}
+
+// --------------------------------------------------------------------------
+// fade in / out (CSS transition + requestAnimationFrame)
+// --------------------------------------------------------------------------
+function fadeInScreen(screen, fadeMs) {
+  screen.classList.remove('hidden');
+  screen.removeAttribute('hidden');
+  screen.setAttribute('aria-hidden', 'false');
+  void screen.offsetWidth; // force reflow so opacity transition runs
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => screen.classList.add('is-visible'));
+  });
+}
+
+function fadeOutScreen(screen, fadeMs, done) {
+  if (!screen) { done && done(); return; }
+  screen.classList.remove('is-visible');
+  const finish = () => {
+    screen.classList.add('hidden');
+    screen.setAttribute('hidden', '');
+    screen.setAttribute('aria-hidden', 'true');
+    done && done();
+  };
+  const duration = prefersReducedMotion() ? 0 : Math.max(0, fadeMs);
+  if (duration === 0) { finish(); return; }
+  window.setTimeout(finish, duration);
+}
+
+// --------------------------------------------------------------------------
+// completion
+// --------------------------------------------------------------------------
+function complete() {
+  const ctx = active;
+  if (!ctx || ctx.settled) return;
+  ctx.settled = true;
+
+  const { screen, input } = ctx;
+  const value = input ? input.value : '';
+
+  // persist successful entry for the transmedia flow
+  markPasswordScreenUnlocked();
+  dispatchScreenEvent('password-screen-unlocked', { value });
+  if (input) clearFeedback(input);
+
+  fadeOutScreen(screen, ctx.fadeMs, () => {
+    if (input) { input.value = ''; clearFeedback(input); }
+    if (active === ctx) active = null;
+    dispatchScreenEvent('password-screen-hidden', { unlocked: true });
+    try { ctx.onSuccess && ctx.onSuccess(value, { trigger: ctx.trigger }); }
+    catch (err) { console.warn('passwordScreen onSuccess error:', err); }
+    ctx.resolve && ctx.resolve(true);
+  });
+}
+
+// --------------------------------------------------------------------------
+// public API
+// --------------------------------------------------------------------------
+
+/**
+ * Show the password transitional state.
+ * @param {Object} [options]
+ * @param {Function} [options.onSuccess] called after validation + persistence + fade-out
+ * @param {Function} [options.onCancel] called if cancelled
+ * @param {boolean} [options.force=false] show even if already unlocked
+ * @param {number} [options.fadeDuration] ms; default DEFAULT_FADE_MS (0 if reduced motion)
+ * @param {*} [options.trigger] originating experience / navigation choice (passed to onSuccess)
+ * @returns {Promise<boolean>} resolves true on success, false on cancel
+ */
+export function showPasswordScreen(options = {}) {
+  const {
+    onSuccess = null,
+    onCancel = null,
+    force = false,
+    fadeDuration = null,
+    trigger = null,
+  } = options;
+
+  const fadeMs = typeof fadeDuration === 'number'
+    ? fadeDuration
+    : (prefersReducedMotion() ? 0 : DEFAULT_FADE_MS);
+
+  // already unlocked + not forced -> skip straight through
+  if (!force && isPasswordScreenUnlocked()) {
+    return Promise.resolve().then(() => {
+      onSuccess && onSuccess(null, { trigger, skipped: true });
+      return true;
+    });
+  }
+
+  const screen = getScreen();
+  const input = getInput(screen);
+
+  if (!screen) {
+    // no DOM section present -> don't block the flow
+    console.warn('passwordScreen: #' + PASSWORD_SCREEN_ID + ' not found; skipping');
+    return Promise.resolve().then(() => {
+      onSuccess && onSuccess(null, { trigger, skipped: true });
+      return true;
+    });
+  }
+
+  return new Promise((resolve) => {
+    active = { screen, input, onSuccess, onCancel, resolve, settled: false, fadeMs, trigger };
+
+    attachListeners(screen, input);
+    if (input) { input.value = ''; clearFeedback(input); }
+
+    fadeInScreen(screen, fadeMs);
+    dispatchScreenEvent('password-screen-shown', { trigger });
+
+    // focus after paint
+    if (input) requestAnimationFrame(() => { try { input.focus(); } catch { /* noop */ } });
+  });
+}
+
+/** Hide the password screen with a fade-out. */
+export function hidePasswordScreen(fadeDuration = null) {
+  const screen = getScreen();
+  if (!screen) return;
+  const fadeMs = typeof fadeDuration === 'number'
+    ? fadeDuration
+    : (prefersReducedMotion() ? 0 : DEFAULT_FADE_MS);
+  fadeOutScreen(screen, fadeMs, () => dispatchScreenEvent('password-screen-hidden', { unlocked: isPasswordScreenUnlocked() }));
+}
+
+/** Cancel the pending request (fades out, calls onCancel, resolves false). */
+export function cancelPasswordScreen() {
+  const ctx = active;
+  if (!ctx) { hidePasswordScreen(); return; }
+  ctx.settled = true;
+  fadeOutScreen(ctx.screen, ctx.fadeMs, () => {
+    if (active === ctx) active = null;
+    try { ctx.onCancel && ctx.onCancel(); } catch (err) { console.warn('passwordScreen onCancel error:', err); }
+    ctx.resolve && ctx.resolve(false);
+  });
+}
+
+// expose for console / cross-module integration without a bundler
+if (typeof window !== 'undefined') {
+  window.PasswordScreen = {
+    show: showPasswordScreen,
+    hide: hidePasswordScreen,
+    cancel: cancelPasswordScreen,
+    validatePassword,
+    isUnlocked: isPasswordScreenUnlocked,
+    markUnlocked: markPasswordScreenUnlocked,
+    clearUnlocked: clearPasswordScreenUnlocked,
+    PASSWORD_SCREEN_ID,
+    PASSWORD_INPUT_ID,
+    PASSWORD_SCREEN_TEXT,
+    PASSWORD_SCREEN_STORAGE_KEY,
+    PASSWORD_SCREEN_SESSION_KEY,
+    PASSWORD_SCREEN_EXPECTED_KEY,
+    PASSWORD_SCREEN_PASSWORD,
+    DEFAULT_PASSWORD,
+  };
+}
