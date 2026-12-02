@@ -1,6 +1,8 @@
 import { CAPTURE_DURATION_MS, MAX_MOUSE_RECORDS } from './constants.js';
 import { throttle } from './utils.js';
 
+const POINTER_THROTTLE_MS = 16;
+
 export class CaptureService {
   constructor({ onComplete, onStatus, onProgress }) {
     this.onComplete = onComplete;
@@ -14,7 +16,7 @@ export class CaptureService {
     this.pointerMoveHandler = this.handlePointerMove.bind(this);
     this.keyDownHandler = this.handleKeyDown.bind(this);
     this.visibilityHandler = this.handleVisibilityChange.bind(this);
-    this.throttledPointerMove = throttle(this.pointerMoveHandler, 16);
+    this.throttledPointerMove = throttle(this.pointerMoveHandler, POINTER_THROTTLE_MS);
   }
 
   start() {
@@ -90,7 +92,7 @@ export class CaptureService {
   classifyKey(key) {
     const modifiers = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'];
     const navigation = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Insert', 'Delete'];
-    const controls = ['Enter', 'Escape', 'Backspace', 'ContextMenu', 'Escape'];
+    const controls = ['Enter', 'Escape', 'Backspace', 'ContextMenu'];
 
     if (modifiers.includes(key)) return 'modifier';
     if (navigation.includes(key)) return 'navigation';

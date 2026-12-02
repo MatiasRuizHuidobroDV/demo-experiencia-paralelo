@@ -1,0 +1,77 @@
+// Experiencia 2 — "Experiencia Culinaria": review textarea + keystroke capture.
+// Saves experiencia_2 data and returns to the carousel.
+const VIDEO_URL = new URL('./video/experiencia2.mp4', import.meta.url).href;
+const EXPERIENCIA_INDEX = 2;
+const DATA_KEY = `experiencia_${EXPERIENCIA_INDEX}_data`;
+const COMPLETE_KEY = `experiencia_${EXPERIENCIA_INDEX}_complete`;
+const NEXT_PAGE = 'index.html?carousel=true';
+
+const bgVideo = document.getElementById('exp2BgVideo');
+const reviewInput = document.getElementById('reviewInput');
+const submitBtn = document.getElementById('submitBtn');
+const charCount = document.getElementById('charCount');
+const statusMsg = document.getElementById('statusMsg');
+
+const keyEvents = [];
+const SESSION_START = performance.now();
+
+// ---- background video ----------------------------------------------------
+if (bgVideo) {
+  bgVideo.src = VIDEO_URL;
+  bgVideo.play().catch(() => {
+    bgVideo.muted = true;
+    bgVideo.play().catch(() => {});
+  });
+}
+
+// ---- keystroke capture ---------------------------------------------------
+function handleKeyDown(event) {
+  keyEvents.push({
+    key: event.key,
+    timestamp: performance.now() - SESSION_START,
+  });
+}
+
+document.addEventListener('keydown', handleKeyDown);
+
+// ---- char count ----------------------------------------------------------
+reviewInput.addEventListener('input', () => {
+  charCount.textContent = reviewInput.value.length;
+});
+
+// ---- persistence ---------------------------------------------------------
+function saveExperienciaData() {
+  const data = {
+    review: reviewInput.value,
+    keyEvents,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    completedAt: new Date().toISOString(),
+  };
+
+  try {
+    localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    localStorage.setItem(COMPLETE_KEY, 'true');
+  } catch (error) {
+    console.warn('Error saving experience data:', error);
+  }
+}
+
+function setStatus(message, color) {
+  statusMsg.textContent = message;
+  statusMsg.style.color = color;
+}
+
+submitBtn.addEventListener('click', () => {
+  if (!reviewInput.value.trim()) {
+    setStatus('Por favor escribe tu reseña antes de enviar.', 'rgba(231, 80, 59, 0.8)');
+    return;
+  }
+
+  setStatus('¡Gracias por tu reseña!', 'rgba(0, 173, 200, 0.8)');
+  document.removeEventListener('keydown', handleKeyDown);
+  saveExperienciaData();
+
+  setTimeout(() => {
+    window.location.href = NEXT_PAGE;
+  }, 800);
+});

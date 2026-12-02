@@ -1,3 +1,5 @@
+import { clamp } from './utils.js';
+
 const logoGlyphs = [
   {
     id: 'logo-wordmark-1',
@@ -25,7 +27,7 @@ export function createLogoMotifs(profile, rng, width, height) {
   const motifCount = Math.max(3, Math.round(logoGlyphs.length * 0.5 + profile.energy * 2));
   const scaleFactor = Math.min(width, height) / 286.54;
 
-  return new Array(motifCount).fill(0).map((_, index) => {
+  return Array.from({ length: motifCount }, (_, index) => {
     const glyph = logoGlyphs[index % logoGlyphs.length];
     const isHero = index === 0;
     const scale = scaleFactor * (isHero ? 1.1 : 0.45 + rng() * 0.65) * (0.9 + profile.exploration * 0.2);
@@ -42,8 +44,4 @@ export function createLogoMotifs(profile, rng, width, height) {
       strokeWidth: isHero ? 3 : 0
     };
   });
-}
-
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
 }

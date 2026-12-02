@@ -1,4 +1,4 @@
-import { clamp, adjustHsl } from './utils.js';
+import { clamp, adjustHsl, sampleCatmullRom } from './utils.js';
 
 export function renderComposition(ctx, composition) {
   const { width, height, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail, palette } = composition;
@@ -25,35 +25,6 @@ export function renderComposition(ctx, composition) {
   textures.forEach((mark) => drawTextureMark(ctx, mark));
   shapes.filter((shape) => shape.layerType === 'detail').forEach((shape) => drawShape(ctx, shape));
   if (composition.originMarker) drawOriginMarker(ctx, composition.originMarker);
-}
-
-// Catmull-Rom to points sampler. Returns array of sampled points along curve.
-function sampleCatmullRom(pts, sampleCount) {
-  if (!pts || pts.length < 2) return pts || [];
-  const src = pts.map((p) => ({ x: p.x, y: p.y }));
-  // pad start and end to handle endpoints
-  const points = [src[0], ...src, src[src.length - 1]];
-
-  const out = [];
-  const totalSeg = points.length - 3;
-  const samplesPerSeg = Math.max(2, Math.floor(sampleCount / Math.max(1, totalSeg)));
-
-  for (let i = 0; i < totalSeg; i += 1) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const p2 = points[i + 2];
-    const p3 = points[i + 3];
-    for (let s = 0; s < samplesPerSeg; s += 1) {
-      const t = s / samplesPerSeg;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
-      const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-      out.push({ x, y });
-    }
-  }
-  out.push(src[src.length - 1]);
-  return out;
 }
 
 export function animateBuildComposition(ctx, composition, palette) {
@@ -486,3 +457,4 @@ function drawBrushStroke(ctx, stroke) {
 
   ctx.restore();
 }
+

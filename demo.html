@@ -6,18 +6,38 @@
     <title>Experiencia Paralelo — Demo</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="kiosk-page">
+    <!-- Intro fullscreen (no autoplay; click to play) -->
     <div id="fullscreen-intro" class="fullscreen-overlay">
       <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
       <div class="fullscreen-prompt">
-        <div class="play-icon">▶</div>
+        <div class="play-icon" aria-hidden="true">▶</div>
         <p>Haz click para comenzar</p>
       </div>
     </div>
 
-    <!-- Password screen - transitional state (Noir-Immersive): full viewport, centered, single pill element -->
-    <div id="password-screen" class="password-screen hidden" role="dialog" aria-modal="true" aria-label="Ingresa tu contraseña" aria-hidden="true" lang="es">
-      <input id="passwordScreenInput" class="password-entry secondary" type="password" title="Ingresa tu contraseña" placeholder="Ingresa tu contraseña" aria-label="Ingresa tu contraseña" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+    <!-- Password screen — transitional state (Noir-Immersive): full viewport, centered, single pill element -->
+    <div
+      id="password-screen"
+      class="password-screen hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ingresa tu contraseña"
+      aria-hidden="true"
+      lang="es"
+    >
+      <input
+        id="passwordScreenInput"
+        class="password-entry"
+        title="Ingresa tu contraseña"
+        type="password"
+        placeholder="Ingresa tu contraseña"
+        aria-label="Ingresa tu contraseña"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+      />
       <span class="sr-only">Ingresa tu contraseña</span>
     </div>
 
@@ -32,7 +52,7 @@
       <main>
         <section class="panel" id="intro-panel">
           <p>En lugar de dibujar, la obra emerge de tu movimiento y ritmo.</p>
-          <button id="startButton" class="primary">Comenzar</button>
+          <button id="startButton" class="primary" type="button">Comenzar</button>
         </section>
 
         <section class="panel hidden" id="capture-panel">
@@ -52,9 +72,9 @@
             <canvas id="artCanvas" width="1000" height="800"></canvas>
           </div>
           <div class="controls">
-            <button id="downloadPng" class="secondary">Descargar PNG</button>
-            <button id="downloadSvg" class="secondary">Descargar SVG</button>
-            <button id="restartButton" class="ghost">Nueva sesión</button>
+            <button id="downloadPng" class="secondary" type="button">Descargar PNG</button>
+            <button id="downloadSvg" class="secondary" type="button">Descargar SVG</button>
+            <button id="restartButton" class="ghost" type="button">Nueva sesión</button>
           </div>
         </section>
       </main>

@@ -1,8 +1,64 @@
-var AUDIO_KEY = 'experiencia_audio';
-var audioEl = null;
-var controlsEl = null;
-var isPlaying = false;
-var volume = 0.5;
+// Persistent <audio> + controls for the noir stations.
+// State is persisted in sessionStorage under `experiencia_audio`.
+const AUDIO_KEY = 'experiencia_audio';
+const CONTROLS_ID = 'audio-controls';
+const PLAY_BUTTON_ID = 'audioPlayBtn';
+const VOLUME_SLIDER_ID = 'audioVolumeSlider';
+const TIME_DISPLAY_ID = 'audioTimeDisplay';
+const PLAY_ICON_ID = 'audioPlayIcon';
+
+const ICON_PLAY = '▶';
+const ICON_PAUSE = '❚❚';
+
+let audioEl = null;
+let controlsEl = null;
+let isPlaying = false;
+let volume = 0.5;
+
+function buildControls() {
+  const controls = document.createElement('div');
+  controls.id = CONTROLS_ID;
+  controls.className = 'audio-controls';
+
+  const playButton = document.createElement('button');
+  playButton.id = PLAY_BUTTON_ID;
+  playButton.type = 'button';
+  playButton.className = 'audio-btn';
+  playButton.title = 'Play / Pause';
+
+  const playIcon = document.createElement('span');
+  playIcon.id = PLAY_ICON_ID;
+  playIcon.textContent = ICON_PLAY;
+  playButton.appendChild(playIcon);
+
+  const volumeSlider = document.createElement('input');
+  volumeSlider.id = VOLUME_SLIDER_ID;
+  volumeSlider.className = 'audio-slider';
+  volumeSlider.type = 'range';
+  volumeSlider.min = '0';
+  volumeSlider.max = '1';
+  volumeSlider.step = '0.05';
+  volumeSlider.value = String(volume);
+
+  const timeDisplay = document.createElement('span');
+  timeDisplay.id = TIME_DISPLAY_ID;
+  timeDisplay.className = 'audio-time';
+  timeDisplay.textContent = '0:00';
+
+  controls.append(playButton, volumeSlider, timeDisplay);
+  return controls;
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function setPlayIcon(playing) {
+  const icon = document.getElementById(PLAY_ICON_ID);
+  if (icon) icon.textContent = playing ? ICON_PAUSE : ICON_PLAY;
+}
 
 export function initAudio(audioUrl, container) {
   if (audioEl) return audioEl;
@@ -13,82 +69,42 @@ export function initAudio(audioUrl, container) {
   audioEl.preload = 'auto';
   document.body.appendChild(audioEl);
 
-  controlsEl = document.createElement('div');
-  controlsEl.id = 'audio-controls';
-  controlsEl.innerHTML =
-    '<button id="audioPlayBtn" class="audio-btn" title="Play / Pause">' +
-      '<span id="audioPlayIcon">▶</span>' +
-    '</button>' +
-    '<input type="range" id="audioVolumeSlider" class="audio-slider" min="0" max="1" step="0.05" value="' + volume + '">' +
-    '<span id="audioTimeDisplay" class="audio-time">0:00</span>';
-  controlsEl.style.cssText = [
-    'position: fixed',
-    'bottom: 20px',
-    'right: 20px',
-    'z-index: 100',
-    'display: flex',
-    'align-items: center',
-    'gap: 10px',
-    'padding: 8px 14px',
-    'background: rgba(10,10,13,0.75)',
-    'border: 1px solid rgba(180,165,145,0.15)',
-    'border-radius: 6px',
-    'backdrop-filter: blur(6px)',
-    'opacity: 0',
-    'transition: opacity 0.4s ease',
-    'pointer-events: none',
-    'font-family: "Courier New", Courier, monospace',
-  ].join(';');
+  controlsEl = buildControls();
   (container || document.body).appendChild(controlsEl);
 
-  document.getElementById('audioPlayBtn').addEventListener('click', function (e) {
-    e.stopPropagation();
+  document.getElementById(PLAY_BUTTON_ID).addEventListener('click', (event) => {
+    event.stopPropagation();
     togglePlay();
   });
-  document.getElementById('audioVolumeSlider').addEventListener('input', function () {
-    volume = parseFloat(this.value);
+
+  document.getElementById(VOLUME_SLIDER_ID).addEventListener('input', (event) => {
+    volume = Number.parseFloat(event.target.value);
     audioEl.volume = volume;
   });
 
-  audioEl.addEventListener('timeupdate', function () {
-    var t = audioEl.currentTime;
-    var m = Math.floor(t / 60);
-    var s = Math.floor(t % 60);
-    document.getElementById('audioTimeDisplay').textContent = m + ':' + (s < 10 ? '0' : '') + s;
+  audioEl.addEventListener('timeupdate', () => {
+    const display = document.getElementById(TIME_DISPLAY_ID);
+    if (display) display.textContent = formatTime(audioEl.currentTime);
   });
-  audioEl.addEventListener('play', function () {
-    isPlaying = true;
-    document.getElementById('audioPlayIcon').textContent = '❚❚';
-  });
-  audioEl.addEventListener('pause', function () {
-    isPlaying = false;
-    document.getElementById('audioPlayIcon').textContent = '▶';
-  });
-  audioEl.addEventListener('ended', function () {
-    isPlaying = false;
-    document.getElementById('audioPlayIcon').textContent = '▶';
-  });
+
+  audioEl.addEventListener('play', () => { isPlaying = true; setPlayIcon(true); });
+  audioEl.addEventListener('pause', () => { isPlaying = false; setPlayIcon(false); });
+  audioEl.addEventListener('ended', () => { isPlaying = false; setPlayIcon(false); });
 
   return audioEl;
 }
 
 export function showAudio() {
-  if (controlsEl) {
-    controlsEl.style.opacity = '1';
-    controlsEl.style.pointerEvents = 'auto';
-  }
+  if (controlsEl) controlsEl.classList.add('is-shown');
 }
 
 export function hideAudio() {
-  if (controlsEl) {
-    controlsEl.style.opacity = '0';
-    controlsEl.style.pointerEvents = 'none';
-  }
+  if (controlsEl) controlsEl.classList.remove('is-shown');
 }
 
 export function playAudio() {
   if (!audioEl) return;
-  audioEl.play().catch(function () {});
+  audioEl.play().catch(() => {});
 }
 
 export function pauseAudio() {
@@ -105,7 +121,7 @@ function togglePlay() {
 }
 
 export function seekAudio(time) {
-  if (audioEl && typeof time === 'number' && isFinite(time)) {
+  if (audioEl && typeof time === 'number' && Number.isFinite(time)) {
     audioEl.currentTime = time;
   }
 }
@@ -116,25 +132,31 @@ export function saveAudioState() {
     sessionStorage.setItem(AUDIO_KEY, JSON.stringify({
       time: audioEl.currentTime,
       wasPlaying: isPlaying,
-      volume: volume,
+      volume,
     }));
-  } catch (e) {}
+  } catch {
+    /* noop */
+  }
 }
 
 export function loadAudioState() {
   try {
-    var raw = sessionStorage.getItem(AUDIO_KEY);
+    const raw = sessionStorage.getItem(AUDIO_KEY);
     if (raw) {
-      var state = JSON.parse(raw);
+      const state = JSON.parse(raw);
       sessionStorage.removeItem(AUDIO_KEY);
       return state;
     }
-  } catch (e) {}
+  } catch {
+    /* noop */
+  }
   return null;
 }
 
 export function clearAudioState() {
   try {
     sessionStorage.removeItem(AUDIO_KEY);
-  } catch (e) {}
+  } catch {
+    /* noop */
+  }
 }

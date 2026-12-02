@@ -9,6 +9,7 @@ Aplicación web interactiva que genera obras abstractas inspiradas en la estéti
 - Composición generativa determinista con semilla derivada del perfil de comportamiento
 - Renderizado en Canvas 2D
 - Exportación a PNG y SVG
+- Interfaz con **Tailwind CSS v4** (Vanilla JS, sin framework de UI)
 
 ## Instalación
 
@@ -22,4 +23,4 @@ npm run dev
 1. Ejecuta `npm run build`.
 2. Publica el contenido de `dist/` en GitHub Pages.
 
-El proyecto usa `base: './'` en `vite.config.js` para facilitar el hosting estático.
+El proyecto usa `base: '/demo-experiencia-paralelo/'` en `vite.config.js` (GitHub Pages).

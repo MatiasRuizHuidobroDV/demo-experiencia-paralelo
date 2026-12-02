@@ -1,3 +1,4 @@
+// 3D menu controller: wheel rotation, artwork label, completion state, routing.
 import { Experience } from './three/Experience.js';
 import {
   showPasswordScreen,
@@ -5,6 +6,14 @@ import {
   clearPasswordScreenUnlocked,
   PASSWORD_GATED_CAROUSEL_INDEX
 } from './passwordScreen.js';
+import { areAllExperienciasComplete, clearAllTransmediaData } from './transmediaStorage.js';
+
+const OBRA_COMPLETA_PAGE = 'obra-completa.html';
+const EXPERIENCIA_2_PAGE = 'experiencia2.html';
+const EXPERIENCIA_1_PAGE = 'experiencia1.html';
+const HOME_PAGE = 'index.html';
+const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
+const BACKGROUND_VIDEO_URL = new URL('./video/BackgroundMenu.mp4', import.meta.url).href;
 
 export class MenuCarousel {
   constructor(artworkUrls = [], artworks = []) {
@@ -21,32 +30,26 @@ export class MenuCarousel {
     this._scrollHandlerAttached = false;
     this._bgVideoLoaded = false;
 
-    this._onWheel = (e) => this._handleWheel(e);
+    this._onWheel = (event) => this._handleWheel(event);
     this._onScroll = () => this._handleScroll();
 
     const finalizarBtn = document.getElementById('finalizarBtn');
     if (finalizarBtn) {
       finalizarBtn.addEventListener('click', () => {
-        window.location.href = 'obra-completa.html';
+        window.location.href = OBRA_COMPLETA_PAGE;
       });
     }
 
     const resetBtn = document.getElementById('resetBtn');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        for (let i = 0; i < 4; i++) {
-          localStorage.removeItem('experiencia_' + i + '_data');
-          localStorage.removeItem('experiencia_' + i + '_complete');
-        }
-        localStorage.removeItem('experiencias_all_complete');
+        clearAllTransmediaData();
         clearPasswordScreenUnlocked();
-        window.location.href = 'index.html';
+        window.location.href = HOME_PAGE;
       });
     }
 
-    if (this.section) {
-      this.section.classList.add('hidden');
-    }
+    if (this.section) this.section.classList.add('hidden');
   }
 
   _attachHandlers() {
@@ -74,15 +77,14 @@ export class MenuCarousel {
   }
 
   _handleScroll() {
+    // no-op: wheel handling drives rotation
   }
 
   _handleWheel(event) {
     if (!this.section) return;
     event.preventDefault();
     this._wheelAccumulator += event.deltaY;
-    if (this.experience) {
-      this.experience.setRotation(this._wheelAccumulator);
-    }
+    if (this.experience) this.experience.setRotation(this._wheelAccumulator);
     this._updateArtworkLabel();
   }
 
@@ -91,7 +93,7 @@ export class MenuCarousel {
     const titleEl = document.getElementById('artwork-title');
     const authorEl = document.getElementById('artwork-author');
     const yearEl = document.getElementById('artwork-year');
-    if (!label || !titleEl || !this.artworks.length) return;
+    if (!label || !titleEl || this.artworks.length === 0) return;
 
     const count = this.artworks.length;
     const angleStep = 360 / count;
@@ -112,7 +114,7 @@ export class MenuCarousel {
     this._wheelAccumulator = 0;
 
     if (!this.experience) {
-      const wrapper = this.section.querySelector('.carousel-3d-wrapper');
+      const wrapper = this.section.querySelector(CAROUSEL_WRAPPER_SELECTOR);
       if (wrapper) {
         this.experience = new Experience(wrapper, this.artworkUrls);
         this.experience.init();
@@ -122,7 +124,6 @@ export class MenuCarousel {
 
     this._updateFinalizarBtn();
     this.experience?.carousel.applyCompletionState();
-
     this.experience?.carousel.resetRotation();
     this.experience?.start();
     this._attachHandlers();
@@ -130,7 +131,7 @@ export class MenuCarousel {
 
     if (this.bgVideo) {
       if (!this._bgVideoLoaded) {
-        this.bgVideo.src = new URL('./video/BackgroundMenu.mp4', import.meta.url).href;
+        this.bgVideo.src = BACKGROUND_VIDEO_URL;
         this._bgVideoLoaded = true;
       }
       this.bgVideo.play().catch(() => {});
@@ -140,16 +141,11 @@ export class MenuCarousel {
   _updateFinalizarBtn() {
     const btn = document.getElementById('finalizarBtn');
     if (!btn) return;
-    const allDone = [0, 1, 2, 3].every(i =>
-      localStorage.getItem('experiencia_' + i + '_complete') === 'true'
-    );
-    btn.classList.toggle('hidden', !allDone);
+    btn.classList.toggle('hidden', !areAllExperienciasComplete());
   }
 
   hide() {
-    if (this.section) {
-      this.section.classList.add('hidden');
-    }
+    if (this.section) this.section.classList.add('hidden');
 
     this._detachHandlers();
     this.experience?.stop();
@@ -182,9 +178,9 @@ export class MenuCarousel {
 
   _navigateToExperience(index) {
     if (index === 2) {
-      window.location.href = 'experiencia2.html';
+      window.location.href = EXPERIENCIA_2_PAGE;
     } else if (index === 3) {
-      window.location.href = 'experiencia1.html';
+      window.location.href = EXPERIENCIA_1_PAGE;
     } else {
       window.location.href = `demo.html?artwork=${index}`;
     }

@@ -1,4 +1,16 @@
-import { dom, showIntroPanel, showCapturePanel, showProcessingPanel, showResultPanel, setCaptureStatus, setCaptureTime, setCaptureProgress, clearCanvas, getLogicalSize } from './ui.js';
+// App orchestration: kiosk flow, intro video, capture, art pipeline, persistence.
+import {
+  dom,
+  showIntroPanel,
+  showCapturePanel,
+  showProcessingPanel,
+  showResultPanel,
+  setCaptureStatus,
+  setCaptureTime,
+  setCaptureProgress,
+  clearCanvas,
+  getLogicalSize
+} from './ui.js';
 import { CaptureService } from './captureService.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
@@ -7,6 +19,22 @@ import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
 import { clearAudioState } from './audioControl.js';
 import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
+import { CAPTURE_DURATION_MS } from './constants.js';
+import {
+  EXPERIENCIA_COUNT,
+  areAllExperienciasComplete,
+  clearAllTransmediaData,
+  experienciaCompleteKey,
+  experienciaDataKey,
+  safeStorageSet
+} from './transmediaStorage.js';
+
+const CAPTURE_DURATION_SECONDS = CAPTURE_DURATION_MS / 1000;
+const OUTPUT_WIDTH = 1920;
+const OUTPUT_HEIGHT = 1080;
+const FILE_NAME_PREFIX = 'kandinsky-behavior';
+const OBRA_COMPLETA_PAGE = 'obra-completa.html';
+const AUTO_COMPLETE_EXPERIENCIAS = [0, 1]; // stations not yet developed
 
 const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
@@ -46,21 +74,105 @@ const artworks = [
   },
 ];
 
-const artworkUrls = artworks.map(a => a.url);
+const artworkUrls = artworks.map((artwork) => artwork.url);
 
 const isImmersiveExperience = !!document.getElementById('menu-carousel-section');
 const isCarouselMode = new URLSearchParams(window.location.search).has('carousel');
 
-if (isImmersiveExperience && !isCarouselMode) {
-  for (let i = 0; i < 4; i++) {
-    localStorage.removeItem('experiencia_' + i + '_data');
-    localStorage.removeItem('experiencia_' + i + '_complete');
+// ---- persistence ---------------------------------------------------------
+function saveExperienciaData(data) {
+  const artworkParam = new URLSearchParams(window.location.search).get('artwork');
+  if (artworkParam === null) return;
+
+  const index = Number.parseInt(artworkParam, 10);
+  const experienceData = {
+    mouseEvents: data.mouseEvents,
+    keyEvents: data.keyEvents,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    completedAt: new Date().toISOString()
+  };
+
+  try {
+    safeStorageSet(experienciaDataKey(index), JSON.stringify(experienceData));
+    safeStorageSet(experienciaCompleteKey(index), 'true');
+
+    if (areAllExperienciasComplete(EXPERIENCIA_COUNT)) {
+      setTimeout(() => { window.location.href = OBRA_COMPLETA_PAGE; }, 1000);
+    }
+  } catch (error) {
+    console.warn('Error saving experience data:', error);
   }
-  localStorage.removeItem('experiencias_all_complete');
-  clearAudioState();
-  clearPasswordScreenUnlocked();
 }
 
+// ---- capture pipeline ----------------------------------------------------
+function createCaptureService(onComplete) {
+  return new CaptureService({
+    onComplete,
+    onStatus: setCaptureStatus,
+    onProgress: (percent, remainingSeconds) => {
+      setCaptureProgress(percent);
+      setCaptureTime(remainingSeconds);
+    }
+  });
+}
+
+function cancelBuildAnimation() {
+  if (buildAnimationCancel) {
+    buildAnimationCancel();
+    buildAnimationCancel = null;
+  }
+}
+
+function beginCapture() {
+  cancelBuildAnimation();
+  showCapturePanel();
+  setCaptureStatus('Preparando captura…');
+  setCaptureTime(CAPTURE_DURATION_SECONDS);
+  setCaptureProgress(0);
+  captureService.start();
+}
+
+function startCapture() {
+  beginCapture();
+}
+
+function startCaptureFromCarousel() {
+  if (menuCarousel) menuCarousel.hide();
+  beginCapture();
+}
+
+async function handleCaptureComplete(data) {
+  showProcessingPanel();
+
+  saveExperienciaData(data);
+
+  console.log('🎨 [INICIO] Procesando captura... eventos mouse:', data.mouseEvents.length, 'eventos teclado:', data.keyEvents.length);
+
+  const features = analyzeBehavior(data);
+  console.log('✅ Análisis completado', features);
+
+  const profile = computeBehaviorProfile(features);
+  console.log('✅ Perfil generado:', profile);
+
+  const seed = await computeSeed(profile);
+  const rng = mulberry32(seed);
+  const palette = generatePalette(profile);
+  console.log('✅ Paleta generada:', palette);
+
+  // use LOGICAL canvas size (CSS px) — backing store is w*dpr; ctx transform is dpr
+  const { w, h } = getLogicalSize();
+  const composition = generateComposition(data, features, profile, rng, palette, w, h);
+  currentComposition = composition;
+  currentMetadata = { seed, profile };
+
+  renderComposition(dom.ctx, composition);
+  showResultPanel();
+
+  cancelBuildAnimation();
+  buildAnimationCancel = animateBuildComposition(dom.ctx, composition, palette);
+}
+
+// ---- app setup -----------------------------------------------------------
 function initializeApp() {
   if (isImmersiveExperience) {
     setupImmersiveApp();
@@ -75,14 +187,7 @@ function setupDemoApp() {
   dom.downloadPngButton.addEventListener('click', downloadPng);
   dom.downloadSvgButton.addEventListener('click', downloadSvg);
 
-  captureService = new CaptureService({
-    onComplete: handleCaptureComplete,
-    onStatus: setCaptureStatus,
-    onProgress: (percent, remainingSeconds) => {
-      setCaptureProgress(percent);
-      setCaptureTime(remainingSeconds);
-    }
-  });
+  captureService = createCaptureService(handleCaptureComplete);
 
   const hasArtworkParam = new URLSearchParams(window.location.search).has('artwork');
 
@@ -102,22 +207,16 @@ function setupImmersiveApp() {
   const mainApp = document.getElementById('main-app');
 
   // Experiencias 0 y 1 aún no desarrolladas — se marcan como completadas automáticamente
-  localStorage.setItem('experiencia_0_complete', 'true');
-  localStorage.setItem('experiencia_1_complete', 'true');
+  for (const index of AUTO_COMPLETE_EXPERIENCIAS) {
+    safeStorageSet(experienciaCompleteKey(index), 'true');
+  }
 
   dom.startButton.addEventListener('click', startCaptureFromCarousel);
   dom.restartButton.addEventListener('click', resetImmersiveApp);
   dom.downloadPngButton.addEventListener('click', downloadPng);
   dom.downloadSvgButton.addEventListener('click', downloadSvg);
 
-  captureService = new CaptureService({
-    onComplete: handleCaptureComplete,
-    onStatus: setCaptureStatus,
-    onProgress: (percent, remainingSeconds) => {
-      setCaptureProgress(percent);
-      setCaptureTime(remainingSeconds);
-    }
-  });
+  captureService = createCaptureService(handleCaptureComplete);
 
   menuCarousel = new MenuCarousel(artworkUrls, artworks);
 
@@ -149,8 +248,6 @@ function setupIntroVideo() {
   if (!introVideo) return;
 
   introVideo.src = introVideoUrl;
-
-  // Adjuntar listener para cuando termine
   introVideo.addEventListener('ended', handleIntroVideoEnded);
 
   // Adjuntar SOLO el listener de click - NO reproducir automáticamente
@@ -158,9 +255,7 @@ function setupIntroVideo() {
     const playHandler = async () => {
       try {
         await introVideo.play();
-        if (fullscreenPrompt) {
-          fullscreenPrompt.classList.add('hidden');
-        }
+        if (fullscreenPrompt) fullscreenPrompt.classList.add('hidden');
         introOverlay.removeEventListener('click', playHandler);
       } catch (error) {
         console.warn('Error playing video:', error);
@@ -173,148 +268,48 @@ function setupIntroVideo() {
   introVideo.load();
 }
 
-async function handleIntroVideoEnded() {
-  if (introOverlay) {
-    introOverlay.classList.add('ended');
-  }
-
-  if (!isImmersiveExperience) {
-    return;
-  }
+function handleIntroVideoEnded() {
+  if (introOverlay) introOverlay.classList.add('ended');
+  if (!isImmersiveExperience) return;
 
   const mainApp = document.getElementById('main-app');
-
-  if (mainApp) {
-    mainApp.classList.add('hidden');
-  }
-
-  if (menuCarousel) {
-    menuCarousel.show();
-  }
+  if (mainApp) mainApp.classList.add('hidden');
+  if (menuCarousel) menuCarousel.show();
 }
 
-function startCapture() {
-  if (buildAnimationCancel) {
-    buildAnimationCancel();
-    buildAnimationCancel = null;
-  }
-
-  showCapturePanel();
-  setCaptureStatus('Preparando captura…');
-  setCaptureTime(30);
-  setCaptureProgress(0);
-  captureService.start();
-}
-
-function startCaptureFromCarousel() {
-  if (buildAnimationCancel) {
-    buildAnimationCancel();
-    buildAnimationCancel = null;
-  }
-
-  if (menuCarousel) {
-    menuCarousel.hide();
-  }
-
-  showCapturePanel();
-  setCaptureStatus('Preparando captura…');
-  setCaptureTime(30);
-  setCaptureProgress(0);
-  captureService.start();
-}
-
-function saveExperienciaData(data) {
-  const artworkParam = new URLSearchParams(window.location.search).get('artwork');
-  if (artworkParam === null) return;
-  const idx = parseInt(artworkParam);
-  const expData = {
-    mouseEvents: data.mouseEvents,
-    keyEvents: data.keyEvents,
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-    completedAt: new Date().toISOString()
-  };
-  try {
-    localStorage.setItem('experiencia_' + idx + '_data', JSON.stringify(expData));
-    localStorage.setItem('experiencia_' + idx + '_complete', 'true');
-    const allDone = [0, 1, 2, 3].every(i =>
-      localStorage.getItem('experiencia_' + i + '_complete') === 'true'
-    );
-    if (allDone) {
-      setTimeout(function () {
-        window.location.href = 'obra-completa.html';
-      }, 1000);
-    }
-  } catch (e) {
-    console.warn('Error saving experience data:', e);
-  }
-}
-
-async function handleCaptureComplete(data) {
-  showProcessingPanel();
-
-  saveExperienciaData(data);
-
-  console.log('🎨 [INICIO] Procesando captura... eventos mouse:', data.mouseEvents.length, 'eventos teclado:', data.keyEvents.length);
-
-  const features = analyzeBehavior(data);
-  console.log('✅ Análisis completado', features);
-
-  const profile = computeBehaviorProfile(features);
-  console.log('✅ Perfil generado:', profile);
-
-  const seed = await computeSeed(profile);
-  const rng = mulberry32(seed);
-  const palette = generatePalette(profile);
-  console.log('✅ Paleta generada:', palette);
-
-  // use LOGICAL canvas size (CSS px) — backing store is w*dpr; ctx transform is dpr
-  const { w, h } = getLogicalSize();
-  const composition = generateComposition(data, features, profile, rng, palette, w, h);
-  currentComposition = composition;
-  currentMetadata = { seed, profile };
-
-  renderComposition(dom.ctx, composition);
-  showResultPanel();
-
-  if (buildAnimationCancel) {
-    buildAnimationCancel();
-  }
-  buildAnimationCancel = animateBuildComposition(dom.ctx, composition, palette);
-}
-
+// ---- reset ---------------------------------------------------------------
 function resetDemoApp() {
   showIntroPanel();
   setCaptureProgress(0);
-  setCaptureTime(30);
+  setCaptureTime(CAPTURE_DURATION_SECONDS);
   clearCanvas();
 }
 
 function resetImmersiveApp() {
-  showIntroPanel();
-  setCaptureProgress(0);
-  setCaptureTime(30);
-  clearCanvas();
+  resetDemoApp();
 
   const mainApp = document.getElementById('main-app');
-  if (mainApp) {
-    mainApp.classList.remove('hidden');
-  }
-
-  if (menuCarousel) {
-    menuCarousel.show();
-  }
+  if (mainApp) mainApp.classList.remove('hidden');
+  if (menuCarousel) menuCarousel.show();
 }
 
+// ---- export --------------------------------------------------------------
 function downloadPng() {
   if (!dom.canvas) return;
-  const fileNameBase = `kandinsky-behavior-${Date.now()}`;
-  downloadPNG(dom.canvas, fileNameBase, 1920, 1080);
+  downloadPNG(dom.canvas, `${FILE_NAME_PREFIX}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 }
 
 function downloadSvg() {
   if (!currentComposition || !currentMetadata) return;
-  const fileNameBase = `kandinsky-behavior-${Date.now()}`;
-  downloadSVG(currentComposition, currentMetadata, fileNameBase, 1920, 1080);
+  downloadSVG(currentComposition, currentMetadata, `${FILE_NAME_PREFIX}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+}
+
+// ---- startup -------------------------------------------------------------
+// Immersive load resets progress unless returning to the carousel (?carousel=true).
+if (isImmersiveExperience && !isCarouselMode) {
+  clearAllTransmediaData();
+  clearAudioState();
+  clearPasswordScreenUnlocked();
 }
 
 initializeApp();

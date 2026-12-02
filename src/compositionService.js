@@ -31,9 +31,9 @@ export function generateComposition(captureData, features, profile, rng, palette
   const shapes = [];
 
   const shapeGenerators = [
-    ...new Array(3).fill('dominant'),
-    ...new Array(6).fill('secondary'),
-    ...new Array(10).fill('detail')
+    ...Array.from({ length: 3 }, () => 'dominant'),
+    ...Array.from({ length: 6 }, () => 'secondary'),
+    ...Array.from({ length: 10 }, () => 'detail')
   ];
 
   const totalScreenArea = width * height;
@@ -154,7 +154,7 @@ function clusterMasterNodes(nodes, rng) {
   }
 
   const clusters = [];
-  const visited = new Array(nodes.length).fill(false);
+  const visited = Array.from({ length: nodes.length }, () => false);
   const eps = 180;
 
   for (let i = 0; i < nodes.length; i += 1) {
@@ -428,29 +428,6 @@ function sampleMousePath(points, maxPoints = 26) {
 
   const step = Math.max(1, Math.floor(points.length / maxPoints));
   return points.filter((_, index) => index % step === 0).map((pt) => ({ x: pt.x, y: pt.y }));
-}
-
-function derivePathRegion(points, width, height) {
-  const count = points.length;
-  const sum = points.reduce((acc, pt) => ({ x: acc.x + pt.x, y: acc.y + pt.y }), { x: 0, y: 0 });
-  const center = { x: sum.x / count, y: sum.y / count };
-  const radius = Math.max(60, Math.min(width, height) * 0.18);
-  const maxDistance = points.reduce((best, pt) => Math.max(best, Math.hypot(pt.x - center.x, pt.y - center.y)), 0);
-
-  return {
-    x: clamp(center.x, 80, width - 80),
-    y: clamp(center.y, 80, height - 80),
-    radius: clamp(maxDistance * 0.9 + radius, 80, Math.min(width, height) * 0.45)
-  };
-}
-
-function samplePointNearRegion(region, rng, width, height) {
-  const angle = rng() * Math.PI * 2;
-  const distance = rng() * region.radius;
-  return {
-    x: clamp(region.x + Math.cos(angle) * distance, 40, width - 40),
-    y: clamp(region.y + Math.sin(angle) * distance, 40, height - 40)
-  };
 }
 
 function createMousePathStroke(mouseEvents, palette, motionIntensity, rng) {

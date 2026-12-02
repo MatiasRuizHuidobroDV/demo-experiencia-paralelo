@@ -1,26 +1,24 @@
+import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
-import { resolve } from 'path'
+import tailwindcss from '@tailwindcss/vite'
+
+// Multi-page vanilla-JS app (no UI framework). Tailwind CSS v4 via @tailwindcss/vite.
+// `base` must match the GitHub Pages path (see .github/workflows/deploy.yml).
+const page = (name) => fileURLToPath(new URL(name, import.meta.url))
 
 export default defineConfig({
   base: '/demo-experiencia-paralelo/',
+  plugins: [tailwindcss()],
   build: {
     rollupOptions: {
       input: {
-        index: resolve(__dirname, 'index.html'),
-        demo: resolve(__dirname, 'demo.html'),
-        burbujas: resolve(__dirname, 'burbujas.html'),
-        obraCompleta: resolve(__dirname, 'obra-completa.html'),
-        experiencia1: resolve(__dirname, 'experiencia1.html'),
-        experiencia2: resolve(__dirname, 'experiencia2.html'),
+        index: page('index.html'),
+        demo: page('demo.html'),
+        burbujas: page('burbujas.html'),
+        obraCompleta: page('obra-completa.html'),
+        experiencia1: page('experiencia1.html'),
+        experiencia2: page('experiencia2.html'),
       },
     },
   },
 })
-
-/*
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  base: './'
-});
-*/

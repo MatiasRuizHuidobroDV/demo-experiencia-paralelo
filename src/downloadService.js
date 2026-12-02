@@ -1,4 +1,4 @@
-import { escapeXml } from './utils.js';
+import { escapeXml, clamp, sampleCatmullRom } from './utils.js';
 import { provenanceConfig } from './provenanceService.js';
 
 export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
@@ -244,32 +244,4 @@ function renderTextureSVG(mark) {
   return `<g transform="translate(${mark.x} ${mark.y}) rotate(${(mark.rotation * 180) / Math.PI})"><line x1="${-mark.length * 0.5}" y1="0" x2="${mark.length * 0.5}" y2="0" stroke="${mark.stroke}" stroke-width="${mark.thickness}" /><line x1="${-mark.length * 0.4}" y1="${-mark.thickness * 0.4}" x2="${-mark.length * 0.2}" y2="${mark.thickness * 0.6}" stroke="${mark.stroke}" stroke-width="${mark.thickness}" /></g>`;
 }
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-
-// Catmull-Rom to points sampler. Returns array of sampled points along curve.
-function sampleCatmullRom(pts, sampleCount) {
-  if (!pts || pts.length < 2) return pts || [];
-  const src = pts.map((p) => ({ x: p.x, y: p.y }));
-  const points = [src[0], ...src, src[src.length - 1]];
-  const out = [];
-  const totalSeg = points.length - 3;
-  const samplesPerSeg = Math.max(2, Math.floor(sampleCount / Math.max(1, totalSeg)));
-  for (let i = 0; i < totalSeg; i += 1) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const p2 = points[i + 2];
-    const p3 = points[i + 3];
-    for (let s = 0; s < samplesPerSeg; s += 1) {
-      const t = s / samplesPerSeg;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      const x = 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
-      const y = 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-      out.push({ x, y });
-    }
-  }
-  out.push(src[src.length - 1]);
-  return out;
-}
+// `clamp` + `sampleCatmullRom` are shared from ./utils.js

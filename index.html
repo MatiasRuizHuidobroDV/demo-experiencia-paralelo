@@ -3,13 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Experiencia Paralelo</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="kiosk-page">
+    <!-- Intro fullscreen (no autoplay; click to play) -->
     <div id="fullscreen-intro" class="fullscreen-overlay">
       <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
       <div class="fullscreen-prompt">
-        <div class="play-icon">▶</div>
+        <div class="play-icon" aria-hidden="true">▶</div>
         <p>Haz click para comenzar</p>
       </div>
     </div>
@@ -26,7 +28,7 @@
     >
       <input
         id="passwordScreenInput"
-        class="password-entry secondary"
+        class="password-entry"
         title="Ingresa tu contraseña"
         type="password"
         placeholder="Ingresa tu contraseña"
@@ -50,7 +52,7 @@
       <main>
         <section class="panel" id="intro-panel">
           <p>En lugar de dibujar, la obra emerge de tu movimiento y ritmo.</p>
-          <button id="startButton" class="primary">Comenzar</button>
+          <button id="startButton" class="primary" type="button">Comenzar</button>
         </section>
 
         <section class="panel hidden" id="capture-panel">
@@ -70,9 +72,9 @@
             <canvas id="artCanvas" width="1000" height="800"></canvas>
           </div>
           <div class="controls">
-            <button id="downloadPng" class="secondary">Descargar PNG</button>
-            <button id="downloadSvg" class="secondary">Descargar SVG</button>
-            <button id="restartButton" class="ghost">Nueva sesión</button>
+            <button id="downloadPng" class="secondary" type="button">Descargar PNG</button>
+            <button id="downloadSvg" class="secondary" type="button">Descargar SVG</button>
+            <button id="restartButton" class="ghost" type="button">Nueva sesión</button>
           </div>
         </section>
       </main>
@@ -94,7 +96,8 @@
         <span id="artwork-year" class="artwork-label-year"></span>
       </div>
 
-      <button id="resetBtn" class="ghost reset-btn" title="Reiniciar experiencia">↻</button>
+      <button id="resetBtn" class="ghost reset-btn" type="button" title="Reiniciar experiencia" aria-label="Reiniciar experiencia">↻</button>
+
       <div class="menu-scroll-container">
         <section class="menu-section menu-carousel-section-inner" id="menuCarouselSectionInner">
           <div class="menu-logo-block">
@@ -108,12 +111,11 @@
               <div class="carousel-item" data-index="3"></div>
             </div>
           </div>
-
         </section>
 
         <section class="menu-section menu-bottom-section">
           <div class="menu-bottom-space"></div>
-          <button id="finalizarBtn" class="primary finalizar-btn hidden">Ver obra completa</button>
+          <button id="finalizarBtn" class="primary finalizar-btn hidden" type="button">Ver obra completa</button>
         </section>
       </div>
     </div>
