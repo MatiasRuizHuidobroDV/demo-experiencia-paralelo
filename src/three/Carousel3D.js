@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const PARALELO_COLORS = [0x00adc8, 0xe7503b, 0xf5b53f];
+// DESIGN_GUIDE.md §3: carousel borders/highlights cycle Teal, Red, Pink
+const PARALELO_COLORS = [0x00adc8, 0xe7503b, 0xf49dd3];
 
 export class Carousel3D {
   constructor(artworkUrls = []) {

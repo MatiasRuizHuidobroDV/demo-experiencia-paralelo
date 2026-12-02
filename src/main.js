@@ -1,4 +1,4 @@
-﻿import { dom, showIntroPanel, showCapturePanel, showProcessingPanel, showResultPanel, setCaptureStatus, setCaptureTime, setCaptureProgress, clearCanvas } from './ui.js';
+﻿import { dom, showIntroPanel, showCapturePanel, showProcessingPanel, showResultPanel, setCaptureStatus, setCaptureTime, setCaptureProgress, clearCanvas, getLogicalSize } from './ui.js';
 import { CaptureService } from './captureService.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
@@ -250,7 +250,9 @@ async function handleCaptureComplete(data) {
   const palette = generatePalette(profile);
   console.log('✅ Paleta generada:', palette);
 
-  const composition = generateComposition(data, features, profile, rng, palette, dom.canvas.width, dom.canvas.height);
+  // use LOGICAL canvas size (CSS px) — backing store is w*dpr; ctx transform is dpr
+  const { w, h } = getLogicalSize();
+  const composition = generateComposition(data, features, profile, rng, palette, w, h);
   currentComposition = composition;
   currentMetadata = { seed, profile };
 

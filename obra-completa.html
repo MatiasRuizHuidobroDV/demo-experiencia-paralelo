@@ -74,7 +74,7 @@
   </div>
 
   <script type="module">
-    import { fitCanvasToViewportExport } from './src/ui.js';
+    import { fitCanvasToViewportExport, getLogicalSize } from './src/ui.js';
     import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './src/behaviorAnalysis.js';
     import { generatePalette, generateComposition } from './src/compositionService.js';
     import { renderComposition, animateBuildComposition } from './src/renderService.js';
@@ -189,7 +189,8 @@
           keyboard: analyzeBehavior({ mouseEvents: [], keyEvents: [] }).keyboard
         };
 
-        const composition = generateComposition(dummyData, features, profile, rng, palette, canvas.width, canvas.height);
+        const { w, h } = getLogicalSize(); // logical CSS px, not backing-store px
+        const composition = generateComposition(dummyData, features, profile, rng, palette, w, h);
 
         currentComposition = composition;
         currentMetadata = { seed, profile };
@@ -211,7 +212,8 @@
       const rng = mulberry32(seed);
       const palette = generatePalette(profile);
 
-      const composition = generateComposition(data, features, profile, rng, palette, canvas.width, canvas.height);
+      const { w, h } = getLogicalSize(); // logical CSS px, not backing-store px
+      const composition = generateComposition(data, features, profile, rng, palette, w, h);
 
       currentComposition = composition;
       currentMetadata = { seed, profile };

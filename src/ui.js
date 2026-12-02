@@ -13,6 +13,8 @@ const canvas = document.getElementById('artCanvas');
 const ctx = canvas.getContext('2d');
 
 // Ensure canvas fills the full viewport and accounts for devicePixelRatio
+let logicalSize = { w: 0, h: 0, dpr: 1 };
+
 function fitCanvasToViewport() {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const w = Math.max(320, Math.floor(window.innerWidth));
@@ -23,6 +25,8 @@ function fitCanvasToViewport() {
   canvas.height = Math.floor(h * dpr);
   // set transform so drawing uses CSS pixels coordinates
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // remember LOGICAL (CSS px) size; composition/art must use this, not backing-store px
+  logicalSize = { w, h, dpr };
 }
 
 // initialize and keep in sync with window size
@@ -42,6 +46,9 @@ export const dom = {
 
 // also expose utility to let other modules refit when needed
 export function fitCanvasToViewportExport() { fitCanvasToViewport(); }
+
+// logical canvas size in CSS px (backing store is w*dpr x h*dpr); use for composition size
+export function getLogicalSize() { return { ...logicalSize }; }
 
 export function showIntroPanel() {
   introPanel.classList.remove('hidden');

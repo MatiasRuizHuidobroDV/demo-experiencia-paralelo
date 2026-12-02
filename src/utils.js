@@ -64,8 +64,8 @@ export function adjustHsl(hslString, deltaL = 0, deltaS = 0) {
   const match = hslString.match(/hsl\((\d+),\s*(\d+)%.*,\s*(\d+)%\)/);
   if (!match) return hslString;
   const hue = Number(match[1]);
-  const saturation = clamp(Number(match[2]) + deltaS, 0, 100);
-  const lightness = clamp(Number(match[3]) + deltaL, 0, 100);
+  const saturation = clamp(Number(match[2]) + deltaL, 0, 100);
+  const lightness = clamp(Number(match[3]) + deltaS, 0, 100);
   return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
 }
 
