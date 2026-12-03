@@ -15,6 +15,15 @@ const HOME_PAGE = 'index.html';
 const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
 // Noir-Immersive: dark background only — no background video.
 
+// Smooth scroll-wheel input: normalize `deltaMode`, cap per-event step (no jumps)
+const WHEEL_DELTA_LINE = 16;   // px per line (deltaMode 1)
+const WHEEL_DELTA_PAGE = 800;  // px per page (deltaMode 2)
+const MAX_WHEEL_STEP = 120;    // cap a single wheel event's contribution
+const WHEEL_ROTATION_SCALE = 0.44; // slightly more sensitive; still <0.45 so single tiny touch can't reach half-step (45deg)
+
+// Snap-to-card: after wheel input stops, ease to the nearest card.
+const SNAP_DELAY_MS = 240;
+
 export class MenuCarousel {
   constructor(artworkUrls = [], artworks = []) {
     this.section = document.getElementById('menu-carousel-section');
@@ -24,6 +33,7 @@ export class MenuCarousel {
 
     this._targetRotation = 0;
     this._wheelAccumulator = 0;
+    this._snapTimer = null;
 
     this._wheelHandlerAttached = false;
     this._scrollHandlerAttached = false;
@@ -81,9 +91,39 @@ export class MenuCarousel {
   _handleWheel(event) {
     if (!this.section) return;
     event.preventDefault();
-    this._wheelAccumulator += event.deltaY;
+
+    // Normalize deltaMode -> px; cap per-event step -> smoother input
+    let dy = event.deltaY;
+    if (event.deltaMode === 1) dy *= WHEEL_DELTA_LINE;
+    else if (event.deltaMode === 2) dy *= (this.section.clientHeight || WHEEL_DELTA_PAGE);
+    dy = Math.max(-MAX_WHEEL_STEP, Math.min(MAX_WHEEL_STEP, dy));
+
+    this._wheelAccumulator += dy * WHEEL_ROTATION_SCALE;
     if (this.experience) this.experience.setRotation(this._wheelAccumulator);
+    this._scheduleSnap();
     this._updateArtworkLabel();
+  }
+
+  _scheduleSnap() {
+    this._clearSnapTimer();
+    this._snapTimer = setTimeout(() => this._snapToNearestCard(), SNAP_DELAY_MS);
+  }
+
+  _snapToNearestCard() {
+    this._snapTimer = null;
+    if (!this.experience) return;
+    const target = this.experience.carousel.snapToNearestCard();
+    // keep accumulator in sync with snapped target (small `_wheelAccumulator` == `targetRotation`)
+    this._wheelAccumulator = target;
+    this.experience.setRotation(target);
+    this._updateArtworkLabel();
+  }
+
+  _clearSnapTimer() {
+    if (this._snapTimer) {
+      clearTimeout(this._snapTimer);
+      this._snapTimer = null;
+    }
   }
 
   _updateArtworkLabel() {
@@ -99,6 +139,7 @@ export class MenuCarousel {
     this.section.classList.remove('hidden');
     this._targetRotation = 0;
     this._wheelAccumulator = 0;
+    this._clearSnapTimer();
 
     if (!this.experience) {
       const wrapper = this.section.querySelector(CAROUSEL_WRAPPER_SELECTOR);
@@ -126,7 +167,9 @@ export class MenuCarousel {
   hide() {
     if (this.section) this.section.classList.add('hidden');
 
+    this._clearSnapTimer();
     this._detachHandlers();
+    this.experience?.carousel.clearHover();
     this.experience?.stop();
   }
 

@@ -50,6 +50,16 @@ export class Experience {
       const rect = this.container.getBoundingClientRect();
       this.carousel.onPointerDown(e, rect, camera);
     });
+    // hover polish + cursor feedback
+    canvas.addEventListener('pointermove', (e) => {
+      const rect = this.container.getBoundingClientRect();
+      const hovered = this.carousel.onPointerMove(e, rect, camera);
+      canvas.style.cursor = hovered >= 0 ? 'pointer' : '';
+    });
+    canvas.addEventListener('pointerleave', () => {
+      this.carousel.clearHover();
+      canvas.style.cursor = '';
+    });
     canvas.style.touchAction = 'none';
   }
 
