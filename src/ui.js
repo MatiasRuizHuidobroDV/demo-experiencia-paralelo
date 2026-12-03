@@ -13,6 +13,10 @@ const captureFill = document.getElementById('capture-fill');
 const canvas = document.getElementById('artCanvas');
 const ctx = canvas.getContext('2d');
 
+// transitional screens inserted after the intro video
+const prepareSensesScreen = document.getElementById('prepare-senses-screen');
+const noRightPathScreen = document.getElementById('no-right-path-screen');
+
 const PANELS = [introPanel, capturePanel, processingPanel, resultPanel].filter(Boolean);
 
 // Ensure canvas fills the full viewport and accounts for devicePixelRatio
@@ -45,7 +49,9 @@ export const dom = {
   downloadPngButton,
   downloadSvgButton,
   canvas,
-  ctx
+  ctx,
+  prepareSensesScreen,
+  noRightPathScreen
 };
 
 // let other modules refit when needed
@@ -83,4 +89,126 @@ export function setCaptureProgress(percent) {
 
 export function clearCanvas() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+// ---- Transitional screens: PrepareSensesScreen & NoRightPathScreen --------
+// Full-screen noir overlays shown after the intro video. These are independent
+// of the app-panel `showOnly()` system; they toggle `.hidden` + `.is-visible`
+// and rely on the `.prepare-senses` / `.no-right-path` styles in style.css.
+function prefersReducedMotion() {
+  try {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
+function fadeInScreen(screen) {
+  if (!screen) return;
+  screen.classList.remove('hidden');
+  screen.removeAttribute('hidden');
+  screen.setAttribute('aria-hidden', 'false');
+  void screen.offsetWidth; // force reflow so the opacity transition runs
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => screen.classList.add('is-visible'));
+  });
+}
+
+function fadeOutScreen(screen, fadeMs, done) {
+  if (!screen) { if (done) done(); return; }
+  screen.classList.remove('is-visible');
+  const finish = () => {
+    screen.classList.add('hidden');
+    screen.setAttribute('hidden', '');
+    screen.setAttribute('aria-hidden', 'true');
+    if (done) done();
+  };
+  const duration = prefersReducedMotion() ? 0 : Math.max(0, fadeMs);
+  if (duration === 0) { finish(); return; }
+  window.setTimeout(finish, duration);
+}
+
+function createTransitionalScreen(element) {
+  return {
+    element,
+    get isVisible() { return !!element && element.classList.contains('is-visible'); },
+    show() { fadeInScreen(element); },
+    hide(fadeMs = DEFAULT_SCREEN_FADE_MS, done) { fadeOutScreen(element, fadeMs, done); },
+  };
+}
+
+const DEFAULT_SCREEN_FADE_MS = 180;
+
+/** PrepareSensesScreen — pulsating keyboard / mouse / headphones peripherals. */
+export const PrepareSensesScreen = createTransitionalScreen(prepareSensesScreen);
+
+/** NoRightPathScreen — "no hay un camino correcto" message. */
+export const NoRightPathScreen = createTransitionalScreen(noRightPathScreen);
+
+// Show a transitional screen and WAIT for the user to advance.
+// No auto-advance: resolves on the FIRST user **click** OR **key press**
+// (on the screen / `>` arrow button, or anywhere via document keydown),
+// then fades the screen out. `fadeMs` fade honored; reduced-motion -> instant.
+function showTransitionalScreen(screen, fadeMs) {
+  return new Promise((resolve) => {
+    // no DOM section present -> don't block the flow
+    if (!screen || !screen.element) { resolve(); return; }
+
+    const el = screen.element;
+    let settled = false;
+
+    const cleanup = () => {
+      el.removeEventListener('click', onAdvance);
+      el.removeEventListener('keydown', onAdvance);
+      document.removeEventListener('keydown', onAdvance);
+    };
+
+    const onAdvance = (event) => {
+      if (settled) return;
+      if (event && event.type === 'keydown') {
+        if (event.repeat) return; // ignore key auto-repeat
+        if (event.cancelable) event.preventDefault();
+      }
+      settled = true;
+      cleanup();
+      screen.hide(fadeMs, () => resolve());
+    };
+
+    screen.show();
+
+    // user can click anywhere on the screen / arrow, or press any key
+    el.addEventListener('click', onAdvance);
+    el.addEventListener('keydown', onAdvance);
+    document.addEventListener('keydown', onAdvance);
+  });
+}
+
+/**
+ * Show PrepareSensesScreen; waits for user click OR key press to advance.
+ * Resolves after it has faded out. `@param {Object} [options] { fadeMs }`
+ * @returns {Promise<void>}
+ */
+export function showPrepareSensesScreen(options = {}) {
+  const { fadeMs = DEFAULT_SCREEN_FADE_MS } = options;
+  return showTransitionalScreen(PrepareSensesScreen, fadeMs);
+}
+
+/**
+ * Show NoRightPathScreen; waits for user click OR key press to advance.
+ * Resolves after it has faded out. `@param {Object} [options] { fadeMs }`
+ * @returns {Promise<void>}
+ */
+export function showNoRightPathScreen(options = {}) {
+  const { fadeMs = DEFAULT_SCREEN_FADE_MS } = options;
+  return showTransitionalScreen(NoRightPathScreen, fadeMs);
+}
+
+export function hidePrepareSensesScreen(fadeMs = DEFAULT_SCREEN_FADE_MS) {
+  PrepareSensesScreen.hide(fadeMs);
+}
+
+export function hideNoRightPathScreen(fadeMs = DEFAULT_SCREEN_FADE_MS) {
+  NoRightPathScreen.hide(fadeMs);
 }

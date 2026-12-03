@@ -1,10 +1,13 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Experiencia Paralelo — Demo</title>
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap" />
   </head>
   <body class="kiosk-page">
     <!-- Intro fullscreen (no autoplay; click to play) -->
@@ -40,6 +43,64 @@
       />
       <span class="sr-only">Ingresa tu contraseña</span>
     </div>
+
+    <!-- PrepareSensesScreen — transitional state after intro video (Noir-Immersive).
+         Pulsating icons for keyboard, mouse and headphones signal peripheral requirements. -->
+    <section
+      id="prepare-senses-screen"
+      class="prepare-senses hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="prepare-senses-title"
+      aria-hidden="true"
+      lang="es"
+    >
+      <div class="prepare-senses-content">
+        <h1 class="prepare-senses-title" id="prepare-senses-title">Prepara tus sentidos porque</h1>
+        <p class="prepare-senses-subtitle">Conecta tu teclado y tu mouse, y ponte auriculares. Tu ritmo se convertirá en obra.</p>
+        <div class="peripherals-grid">
+          <div class="peripheral-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"></path>
+            </svg>
+            <span>Teclado</span>
+          </div>
+          <div class="peripheral-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+              <path d="M12 7v4"></path>
+            </svg>
+            <span>Mouse</span>
+          </div>
+          <div class="peripheral-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 14v-2a8 8 0 0 1 16 0v2"></path>
+              <path d="M4 14h3a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4Z"></path>
+              <path d="M20 14h-3a1 1 0 0 1-1 1v3a1 1 0 0 1 1 1h2a1 1 0 0 1 1-1v-4Z"></path>
+            </svg>
+            <span>Auriculares</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="advance-arrow" aria-label="Continuar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+    </section>
+
+    <!-- NoRightPathScreen — transitional state after the galaxy transition. -->
+    <section
+      id="no-right-path-screen"
+      class="no-right-path hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="no-right-path-title"
+      aria-hidden="true"
+      lang="es"
+    >
+      <div class="no-right-path-content">
+        <h1 class="no-right-path-title" id="no-right-path-title">Todo tiene un lado paralelo.<br>Estás por conocerlo.</h1>
+      </div>
+      <button type="button" class="advance-arrow" aria-label="Continuar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+    </section>
 
     <div class="app">
       <header>
@@ -83,3 +144,4 @@
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
+

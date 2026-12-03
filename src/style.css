@@ -865,24 +865,200 @@
     letter-spacing: 0.05em;
   }
 
-  /* ---- Password screen (transitional state) ----------------------------- */
+  /* ---- New Screens (Prepare & No Right Path) ---------------------------------- */
+  .prepare-senses {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .prepare-senses.is-visible { opacity: 1; }
+
+  .prepare-senses-content {
+    text-align: center;
+    max-width: 600px;
+  }
+
+  .prepare-senses-title {
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: clamp(1.5rem, 2.5vw, 3rem); /* 48px @ 1920x1080, responsive */
+    letter-spacing: -0.04em;
+    margin-bottom: 16px;
+    color: var(--color-text);
+  }
+
+  .prepare-senses-subtitle {
+    font-size: 1.1rem;
+    color: var(--color-muted);
+    margin-bottom: 48px;
+    line-height: 1.6;
+  }
+
+  .peripherals-grid {
+    display: flex;
+    gap: 48px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 48px;
+  }
+
+  .peripheral-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-muted);
+  }
+
+  .peripheral-icon svg {
+    width: 80px;
+    height: 80px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    transform-origin: center;
+    animation: pulse-peripheral var(--motion-pulse);
+  }
+
+  .peripheral-icon span {
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+
+  .no-right-path {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .no-right-path.is-visible { opacity: 1; }
+
+  .no-right-path-content {
+    text-align: center;
+    max-width: 600px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .no-right-path-title {
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: clamp(2rem, 4.1667vw, 5rem); /* 80px @ 1920x1080, responsive */
+    letter-spacing: -0.04em;
+    margin-bottom: 16px;
+    color: var(--color-text);
+  }
+
+  .no-right-path-subtitle {
+    font-size: 1.1rem;
+    color: var(--color-muted);
+    margin-bottom: 40px;
+    line-height: 1.6;
+  }
+
+  .galaxy-transition-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10002;
+    background: #000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.5s ease-in-out;
+  }
+
+  /* simple downward `↓` arrow to advance (click OR key press moves to next screen) */
+  /* simple `∨` (a `>` pointing down): white, no box/circle/shape */
+  .advance-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 56px;
+    min-height: 56px;
+    margin-top: auto;
+    margin-bottom: 24px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    font-size: 1.8rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transform-origin: center;
+    outline: none;
+    animation: pulse-peripheral var(--motion-pulse);
+    transition:
+      transform var(--motion-fast),
+      color var(--motion-fast);
+  }
+
+  /* rounded-cap `∨` chevron SVG inside the arrow (rounded arrow shape; still no box) */
+  .advance-arrow svg {
+    display: block;
+    width: 1.5em;
+    height: 1.5em;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+  }
+
+  .advance-arrow:hover { color: #ffffff; background: transparent; border: 0; box-shadow: none; outline: none; }
+  .advance-arrow:active { transform: translateY(2px) scale(0.96); }
+  .advance-arrow:focus,
+  .advance-arrow:focus-visible { outline: none; border: 0; box-shadow: none; }
+
+  .galaxy-transition-overlay.is-active {
+    opacity: 1;
+  }
+
+  .galaxy-transition-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Password screen — full-viewport transitional state, ABOVE intro video (z-index 9999) */
   .password-screen {
     --password-fade: 0.35s;
     position: fixed;
     inset: 0;
-    z-index: 10001; /* above fullscreen-overlay (9999), reset (10000), menu (9997) */
+    z-index: 10001;
     display: grid;
     place-items: center;
+    padding: 24px;
     width: 100vw;
     height: 100vh;
     min-height: 100dvh;
-    padding: 24px;
-    background: var(--color-bg); /* solid deep dark; covers app + body gradient */
+    overflow: hidden;
+    background: var(--color-bg);
     color: var(--color-text);
     font-family: inherit;
-    overflow: hidden;
     opacity: 0;
-    transition: opacity var(--password-fade) ease;
+    transition: opacity var(--password-fade, 0.35s) ease;
   }
 
   .password-screen.is-visible { opacity: 1; }
@@ -974,6 +1150,12 @@
 @keyframes pulse-indicator {
   0%, 100% { opacity: 0.6; }
   50% { opacity: 1; }
+}
+
+/* pulsating peripheral icons (PrepareSensesScreen): opacity + scale */
+@keyframes pulse-peripheral {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.12); }
 }
 
 @keyframes float-spot {

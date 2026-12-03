@@ -9,7 +9,11 @@ import {
   setCaptureTime,
   setCaptureProgress,
   clearCanvas,
-  getLogicalSize
+  getLogicalSize,
+  showPrepareSensesScreen,
+  showNoRightPathScreen,
+  hidePrepareSensesScreen,
+  hideNoRightPathScreen
 } from './ui.js';
 import { CaptureService } from './captureService.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
@@ -19,6 +23,7 @@ import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
 import { clearAudioState } from './audioControl.js';
 import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
+import { triggerGalaxyTransition } from './experienceTransition.js';
 import { CAPTURE_DURATION_MS } from './constants.js';
 import {
   EXPERIENCIA_COUNT,
@@ -268,11 +273,58 @@ function setupIntroVideo() {
   introVideo.load();
 }
 
+let postIntroSequenceRunning = false;
+
 function handleIntroVideoEnded() {
   if (introOverlay) introOverlay.classList.add('ended');
-  if (!isImmersiveExperience) return;
+  void runPostIntroSequence();
+}
 
+// Post-intro transitional flow:
+//   intro video -> PrepareSensesScreen -> galaxy transition -> NoRightPathScreen -> startExperience
+// `?carousel=true` (and any path that skips the intro) skips these screens.
+async function runPostIntroSequence() {
+  if (postIntroSequenceRunning) return;
+  postIntroSequenceRunning = true;
+
+  // ?carousel=true / carousel-return mode skips the new transitional screens
+  if (isCarouselMode) {
+    startExperience();
+    postIntroSequenceRunning = false;
+    return;
+  }
+
+  // keep the main experience hidden underneath while transitional screens run
   const mainApp = document.getElementById('main-app');
+  if (mainApp) mainApp.classList.add('hidden');
+
+  try {
+    await showPrepareSensesScreen();   // PrepareSensesScreen (pulsating peripherals)
+    await triggerGalaxyTransition();   // galaxy-like immersive transition
+    await showNoRightPathScreen();     // NoRightPathScreen
+  } catch (error) {
+    console.warn('Post-intro sequence error:', error);
+  } finally {
+    hidePrepareSensesScreen();
+    hideNoRightPathScreen();
+    postIntroSequenceRunning = false;
+  }
+
+  startExperience();
+}
+
+// "startExperience" — reveal the main experience (spec flow terminal step).
+// Immersive (index): hide #main-app + show the 3D menu carousel.
+// Standalone demo: reveal #main-app (intro panel); `startCapture` still fires on "Comenzar".
+function startExperience() {
+  if (introOverlay) introOverlay.classList.add('ended');
+  const mainApp = document.getElementById('main-app');
+
+  if (!isImmersiveExperience) {
+    if (mainApp) mainApp.classList.remove('hidden');
+    return;
+  }
+
   if (mainApp) mainApp.classList.add('hidden');
   if (menuCarousel) menuCarousel.show();
 }
@@ -283,6 +335,10 @@ function resetDemoApp() {
   setCaptureProgress(0);
   setCaptureTime(CAPTURE_DURATION_SECONDS);
   clearCanvas();
+  hidePrepareSensesScreen();
+  hideNoRightPathScreen();
+  const mainApp = document.getElementById('main-app');
+  if (mainApp) mainApp.classList.remove('hidden');
 }
 
 function resetImmersiveApp() {
