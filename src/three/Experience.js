@@ -4,10 +4,10 @@ import { ParticleSystem } from './ParticleSystem.js';
 import { NeonTree3D } from './NeonTree3D.js';
 
 export class Experience {
-  constructor(container, artworkUrls) {
+  constructor(container, artworkUrls, artworks = []) {
     this.container = container;
     this.sceneManager = new SceneManager(container);
-    this.carousel = new Carousel3D(artworkUrls);
+    this.carousel = new Carousel3D(artworkUrls, artworks);
     this.particles = new ParticleSystem({
       count: 250,
       spread: 8,

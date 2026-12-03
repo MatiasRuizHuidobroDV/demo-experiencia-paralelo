@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 export class ParticleSystem {
-  constructor({ count = 200, spread = 6, colors = ['#00adc8', '#f49dd3', '#f4c153', '#4773fc', '#e7503b'] } = {}) {
+  // 250 additive particles, drifting with sine-wave motion, brand colors (carousel_specification.ssd)
+  constructor({ count = 250, spread = 6, colors = ['#00adc8', '#f49dd3', '#e7503b'] } = {}) {
     this.group = new THREE.Group();
     this.count = count;
     this.spread = spread;

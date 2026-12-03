@@ -13,12 +13,11 @@ const EXPERIENCIA_2_PAGE = 'experiencia2.html';
 const EXPERIENCIA_1_PAGE = 'experiencia1.html';
 const HOME_PAGE = 'index.html';
 const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
-const BACKGROUND_VIDEO_URL = new URL('./video/BackgroundMenu.mp4', import.meta.url).href;
+// Noir-Immersive: dark background only — no background video.
 
 export class MenuCarousel {
   constructor(artworkUrls = [], artworks = []) {
     this.section = document.getElementById('menu-carousel-section');
-    this.bgVideo = document.getElementById('menu-background-video');
     this.artworkUrls = artworkUrls;
     this.artworks = artworks;
     this.experience = null;
@@ -28,7 +27,6 @@ export class MenuCarousel {
 
     this._wheelHandlerAttached = false;
     this._scrollHandlerAttached = false;
-    this._bgVideoLoaded = false;
 
     this._onWheel = (event) => this._handleWheel(event);
     this._onScroll = () => this._handleScroll();
@@ -89,21 +87,10 @@ export class MenuCarousel {
   }
 
   _updateArtworkLabel() {
+    // Title / author / date are now overlaid on each card in a liquid-glass
+    // container (Carousel3D canvas texture). Separate label is not populated.
     const label = document.getElementById('artwork-label');
-    const titleEl = document.getElementById('artwork-title');
-    const authorEl = document.getElementById('artwork-author');
-    const yearEl = document.getElementById('artwork-year');
-    if (!label || !titleEl || this.artworks.length === 0) return;
-
-    const count = this.artworks.length;
-    const angleStep = 360 / count;
-    const frontIndex = ((Math.round(-this._wheelAccumulator / angleStep) % count) + count) % count;
-    const artwork = this.artworks[frontIndex];
-
-    titleEl.textContent = artwork.title;
-    authorEl.textContent = artwork.author;
-    yearEl.textContent = artwork.year;
-    label.classList.add('visible');
+    if (label) label.classList.remove('visible');
   }
 
   show() {
@@ -116,7 +103,7 @@ export class MenuCarousel {
     if (!this.experience) {
       const wrapper = this.section.querySelector(CAROUSEL_WRAPPER_SELECTOR);
       if (wrapper) {
-        this.experience = new Experience(wrapper, this.artworkUrls);
+        this.experience = new Experience(wrapper, this.artworkUrls, this.artworks);
         this.experience.init();
         this.experience.onCarouselClick((index) => this._onCarouselClick(index));
       }
@@ -128,14 +115,6 @@ export class MenuCarousel {
     this.experience?.start();
     this._attachHandlers();
     this._updateArtworkLabel();
-
-    if (this.bgVideo) {
-      if (!this._bgVideoLoaded) {
-        this.bgVideo.src = BACKGROUND_VIDEO_URL;
-        this._bgVideoLoaded = true;
-      }
-      this.bgVideo.play().catch(() => {});
-    }
   }
 
   _updateFinalizarBtn() {
@@ -149,11 +128,6 @@ export class MenuCarousel {
 
     this._detachHandlers();
     this.experience?.stop();
-
-    if (this.bgVideo) {
-      this.bgVideo.pause();
-      this.bgVideo.currentTime = 0;
-    }
   }
 
   destroy() {

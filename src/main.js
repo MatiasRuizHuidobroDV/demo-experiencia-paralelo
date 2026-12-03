@@ -54,25 +54,25 @@ let menuCarousel = null;
 
 const artworks = [
   {
-    url: new URL('./img/cisnes-que-se-reflejan-como-elefantes-dali.webp', import.meta.url).href,
+    url: new URL('./img/CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg', import.meta.url).href,
     title: 'Swans Reflecting Elephants',
     author: 'Salvador Dalí',
     year: '1937'
   },
   {
-    url: new URL('./img/de-chirico-l-enigme-de-l-heure.webp', import.meta.url).href,
+    url: new URL('./img/EL ENIGMA DE LA HORA EXPERIENCIA.jpg.jpeg', import.meta.url).href,
     title: 'The Enigma of an Hour',
     author: 'Giorgio de Chirico',
     year: '1911'
   },
   {
-    url: new URL('./img/remedios-varo_papillaestellar.webp', import.meta.url).href,
+    url: new URL('./img/PAPILLA ESTELAR EXPERIENCIA 3.jpg.jpeg', import.meta.url).href,
     title: 'Papilla Estelar',
     author: 'Remedios Varo',
     year: '1958'
   },
   {
-    url: new URL('./img/Umberto_Boccioni_The_Street_Enters_the_House.jpg', import.meta.url).href,
+    url: new URL('./img/LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg', import.meta.url).href,
     title: 'The Street Enters the House',
     author: 'Umberto Boccioni',
     year: '1911'
