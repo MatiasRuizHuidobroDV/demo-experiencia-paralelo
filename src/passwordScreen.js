@@ -1,9 +1,11 @@
 // ---------------------------------------------------------------------------
 // Password screen — transitional state in the app flow ("Noir-Immersive").
 //
-// A full-viewport, solid deep-dark (#0f1218) screen whose only element is a
+// A full-viewport, solid dark (#3D3D3D) screen whose only element is a
 // rounded, pill-shaped password input styled like the project's standard
-// buttons (see src/style.css `button`, `.secondary`, `.password-entry`).
+// buttons (see src/style.css `button`, `.secondary`, `.password-entry`), with a
+// Figma-matched glass treatment: 100% opacity, 59px radius, 8% noise + 20%
+// radial light-blue fill, 100% radial stroke, and a slow noise sheen.
 //
 // Vanilla JS only. No frameworks. Spanish UI (lang="es").
 //
