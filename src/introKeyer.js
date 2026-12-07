@@ -1,7 +1,7 @@
 // T2 — Intro logo video keyer.
 // The intro MP4 (src/video/PARALELO LOGO FINAL 2.mp4) has a solid white background and MP4 has
 // no transparency. This draws each video frame into a WebGL canvas and removes the white, so the
-// logo animates over the dark #141414 background. Formula from .specs/design-plan/T2-intro.md:
+// logo animates over the dark #141414 background. Formula (the T2 design plan, since deleted):
 //
 //   alpha  = clamp((255 - min(r, g, b) - 6) / 80, 0, 1)
 //   colour = (source - 255 * (1 - alpha)) / alpha        (clamped to 0–255)

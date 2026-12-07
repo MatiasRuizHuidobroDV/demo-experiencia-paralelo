@@ -1,6 +1,8 @@
 // Shared localStorage contract for the transmedia flow.
-// Keys must stay stable: `experiencia_{0..3}_data`, `experiencia_{0..3}_complete`.
-export const EXPERIENCIA_COUNT = 4;
+// Keys must stay stable: `experiencia_{slot}_data`, `experiencia_{slot}_complete`.
+// Slots come from the registry in ./experiences.js.
+import { EXPERIENCE_SLOTS } from './experiences.js';
+
 export const EXPERIENCIAS_ALL_COMPLETE_KEY = 'experiencias_all_complete';
 
 export const experienciaDataKey = (index) => `experiencia_${index}_data`;
@@ -36,21 +38,21 @@ export function isExperienciaComplete(index) {
   return safeStorageGet(experienciaCompleteKey(index)) === 'true';
 }
 
-/** @returns {boolean} true when every station (0..3) is marked complete */
-export function areAllExperienciasComplete(count = EXPERIENCIA_COUNT) {
-  return Array.from({ length: count }, (_, i) => i).every(isExperienciaComplete);
+/** @returns {boolean} true when every experience (every slot) is marked complete */
+export function areAllExperienciasComplete() {
+  return EXPERIENCE_SLOTS.every(isExperienciaComplete);
 }
 
 /** Remove per-experience data + completion flags (keeps unrelated keys). */
-export function clearExperienciaData(count = EXPERIENCIA_COUNT) {
-  for (let i = 0; i < count; i += 1) {
-    safeStorageRemove(experienciaDataKey(i));
-    safeStorageRemove(experienciaCompleteKey(i));
+export function clearExperienciaData() {
+  for (const slot of EXPERIENCE_SLOTS) {
+    safeStorageRemove(experienciaDataKey(slot));
+    safeStorageRemove(experienciaCompleteKey(slot));
   }
 }
 
 /** Full reset: per-experience data + the aggregate flag. */
-export function clearAllTransmediaData(count = EXPERIENCIA_COUNT) {
-  clearExperienciaData(count);
+export function clearAllTransmediaData() {
+  clearExperienciaData();
   safeStorageRemove(EXPERIENCIAS_ALL_COMPLETE_KEY);
 }

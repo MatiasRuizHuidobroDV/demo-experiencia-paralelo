@@ -1,9 +1,12 @@
 // Experiencia 2 — "Experiencia Culinaria": review textarea + keystroke capture.
-// Saves experiencia_2 data and returns to the carousel.
+// Saves the "papilla" experience's data and returns to the carousel.
+import { getExperienceById } from './experiences.js';
+import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
+
 const VIDEO_URL = new URL('./video/experiencia2.mp4', import.meta.url).href;
-const EXPERIENCIA_INDEX = 2;
-const DATA_KEY = `experiencia_${EXPERIENCIA_INDEX}_data`;
-const COMPLETE_KEY = `experiencia_${EXPERIENCIA_INDEX}_complete`;
+const EXPERIENCIA_SLOT = getExperienceById('papilla').slot;
+const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
+const COMPLETE_KEY = experienciaCompleteKey(EXPERIENCIA_SLOT);
 const NEXT_PAGE = 'index.html?carousel=true';
 
 const bgVideo = document.getElementById('exp2BgVideo');

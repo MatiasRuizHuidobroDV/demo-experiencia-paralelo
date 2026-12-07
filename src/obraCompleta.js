@@ -5,8 +5,8 @@ import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from
 import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
+import { EXPERIENCE_SLOTS } from './experiences.js';
 import {
-  EXPERIENCIA_COUNT,
   clearExperienciaData,
   clearAllTransmediaData,
   experienciaDataKey,
@@ -67,7 +67,8 @@ function loadAndMergeExperienceData() {
   const keyEvents = [];
   let loadedAny = false;
 
-  for (let i = 0; i < EXPERIENCIA_COUNT; i += 1) {
+  // Ascending slot order (0..3) on purpose: the merged stream, and so the artwork, depends on it.
+  for (const i of EXPERIENCE_SLOTS) {
     try {
       const raw = safeStorageGet(experienciaDataKey(i));
       if (!raw) continue;

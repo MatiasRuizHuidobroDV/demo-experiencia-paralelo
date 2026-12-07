@@ -1,28 +1,85 @@
-// Experiencia 1 — Burbujas: noir flashlight canvas with floating A/B/C/D buttons.
-// Records pointer movement and saves experiencia_3 data on completion.
+// Experiencia 1 — Burbujas: four multiple-choice questions answered by popping bubbles.
+// Wrong and blank bubbles pop; the correct one advances. Pointer movement is recorded
+// across all questions and saved to the "calle" experience's slot only after the last correct answer.
 import { initAudio, showAudio, playAudio, saveAudioState, loadAudioState, seekAudio } from './audioControl.js';
+import { getExperienceById } from './experiences.js';
+import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
 
 const AUDIO_URL = new URL('./audio/PROPUESTA DE AUDIO 1.mp3', import.meta.url).href;
 
-const EXPERIENCIA_INDEX = 3;
-const EXPERIENCIA_COUNT = 4;
-const DATA_KEY = `experiencia_${EXPERIENCIA_INDEX}_data`;
-const COMPLETE_KEY = `experiencia_${EXPERIENCIA_INDEX}_complete`;
+const EXPERIENCIA_SLOT = getExperienceById('calle').slot;
+const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
+const COMPLETE_KEY = experienciaCompleteKey(EXPERIENCIA_SLOT);
 const NEXT_PAGE = 'index.html?carousel=true';
-const OBRA_COMPLETA_PAGE = 'obra-completa.html';
 
 const MAX_RECORDED_EVENTS = 5000;
 const RECORD_THROTTLE_MS = 33;
-const NUM_PARTICLES = 100;
-const FLASHLIGHT_REVEAL_DIST = 260;
-const FLOAT_BUTTON_IDS = ['btnA', 'btnB', 'btnC', 'btnD'];
-const BUTTON_HALF_SIZE = 32;
-const FLOAT_BUTTON_SIZE = 64;
-const NO_MOUSE = -9999;
 
-const NOIR_COLORS = [
-  '#8a7a6a', '#6b5b4b', '#a09080', '#7a6a5a', '#5a4a3a', '#9a8a7a',
-  '#b0a090', '#4a3a2a',
+// Sizes are designed for 1920×1080 and scaled to the viewport.
+const DESIGN_WIDTH = 1920;
+const BUBBLE_DIAMETER = 154;
+const BASE_SPEED = 70; // px per second at design size: gentle drift
+const BLANK_COUNT = 4;
+const POP_MS = 250;
+const GAP = 12; // minimum clear space between bubbles and walls
+const MAX_DT = 0.05; // seconds; avoids jumps after a background tab
+
+const BRAND = {
+  teal: '#00adc8',
+  red: '#e7503b',
+  blue: '#4773fc',
+  yellow: '#f4c153',
+  pink: '#f49dd3',
+  green: '#185d1a',
+};
+const BLANK_COLOR_ORDER = ['yellow', 'blue', 'pink', 'green', 'teal', 'red'];
+
+// Questions, bubble colours, starting positions (fractions of width and height) and the
+// correct letter, in one place.
+//
+// TEMPORARY: every correct answer is 'A' until the owner provides the real letters
+// (decided 2026-12-07). Change only the `correct` fields.
+const QUESTIONS = [
+  {
+    text: '¿En qué año escribió su manuscrito Al-Kindi?',
+    correct: 'A',
+    answers: [
+      { label: 'A', color: 'red', x: 0.47, y: 0.57 },
+      { label: 'B', color: 'green', x: 0.19, y: 0.76 },
+      { label: 'C', color: 'teal', x: 0.78, y: 0.34 },
+      { label: 'D', color: 'pink', x: 0.81, y: 0.81 },
+    ],
+  },
+  {
+    text: '¿Qué buscan los criptoanalistas?',
+    correct: 'A',
+    answers: [
+      { label: 'A', color: 'blue', x: 0.51, y: 0.62 },
+      { label: 'B', color: 'yellow', x: 0.28, y: 0.39 },
+      { label: 'C', color: 'teal', x: 0.73, y: 0.39 },
+      { label: 'D', color: 'red', x: 0.68, y: 0.84 },
+    ],
+  },
+  {
+    text: '¿Cuál fue una de las primeras formas de cifrado por transposición?',
+    correct: 'A',
+    answers: [
+      { label: 'A', color: 'teal', x: 0.46, y: 0.82 },
+      { label: 'B', color: 'green', x: 0.83, y: 0.68 },
+      { label: 'C', color: 'pink', x: 0.54, y: 0.48 },
+      { label: 'D', color: 'red', x: 0.23, y: 0.51 },
+    ],
+  },
+  {
+    text: '¿Dónde nace la criptografía?',
+    correct: 'A',
+    answers: [
+      { label: 'A', color: 'green', x: 0.18, y: 0.71 },
+      { label: 'B', color: 'blue', x: 0.71, y: 0.45 },
+      { label: 'C', color: 'pink', x: 0.31, y: 0.34 },
+      { label: 'D', color: 'yellow', x: 0.51, y: 0.67 },
+    ],
+  },
 ];
 
 // ---- audio ---------------------------------------------------------------
@@ -62,54 +119,12 @@ function saveExperienciaData() {
   }
 }
 
-function areAllExperienciasComplete() {
-  try {
-    return Array.from({ length: EXPERIENCIA_COUNT }, (_, i) => i)
-      .every((i) => localStorage.getItem(`experiencia_${i}_complete`) === 'true');
-  } catch {
-    return false;
-  }
-}
-
-// The only way to complete the station: choosing a button.
-function handleComplete() {
-  saveAudioState();
-  saveExperienciaData();
-  window.location.href = areAllExperienciasComplete() ? OBRA_COMPLETA_PAGE : NEXT_PAGE;
-}
-
-// ---- canvas --------------------------------------------------------------
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-
-let W = 0;
-let H = 0;
-
-function resize() {
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight;
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ---- pointer -------------------------------------------------------------
-let mouse = { x: NO_MOUSE, y: NO_MOUSE };
-let prevMouse = { x: NO_MOUSE, y: NO_MOUSE };
-const mouseVel = { x: 0, y: 0 };
-let flashlightFlicker = 0;
-
+// ---- pointer recording (all questions) -----------------------------------
 const recordedEvents = [];
 const sessionStart = performance.now();
 let lastRecordTime = 0;
 
 document.addEventListener('mousemove', (event) => {
-  prevMouse = { ...mouse };
-  mouse.x = event.clientX;
-  mouse.y = event.clientY;
-  mouseVel.x = mouse.x - prevMouse.x;
-  mouseVel.y = mouse.y - prevMouse.y;
-  flashlightFlicker = Math.random() * 0.04;
-
   const now = performance.now();
   if (now - lastRecordTime >= RECORD_THROTTLE_MS && recordedEvents.length < MAX_RECORDED_EVENTS) {
     lastRecordTime = now;
@@ -121,13 +136,6 @@ document.addEventListener('mousemove', (event) => {
   }
 });
 
-document.addEventListener('mouseleave', () => {
-  mouse.x = NO_MOUSE;
-  mouse.y = NO_MOUSE;
-  mouseVel.x = 0;
-  mouseVel.y = 0;
-});
-
 // Leaving or hiding the page keeps the soundtrack position only; it must not
 // mark the station as complete.
 window.addEventListener('beforeunload', saveAudioState);
@@ -136,237 +144,283 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) saveAudioState();
 });
 
-// ---- film grain ----------------------------------------------------------
-function createGrainData(w, h) {
-  const buffer = new Uint8Array(w * h);
-  for (let i = 0; i < buffer.length; i += 1) {
-    buffer[i] = Math.random() * 255;
-  }
-  return buffer;
+// ---- geometry ------------------------------------------------------------
+const quizEl = document.getElementById('quiz');
+const questionEl = document.getElementById('quizQuestion');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let W = 0;
+let H = 0;
+let radius = 0;
+let speed = 0;
+
+function measure() {
+  W = window.innerWidth;
+  H = window.innerHeight;
+  // Scale from the 1920×1080 design; the smaller side of a 16:9 frame decides.
+  const unit = Math.min(W, (H * 16) / 9) / DESIGN_WIDTH;
+  const diameter = BUBBLE_DIAMETER * unit;
+  radius = diameter / 2;
+  speed = reducedMotion ? 0 : BASE_SPEED * unit;
+  quizEl.style.setProperty('--bubble-d', `${diameter}px`);
 }
 
-const grainData = createGrainData(128, 128);
-
-function drawFilmGrain() {
-  const imageData = ctx.createImageData(128, 128);
-  for (let i = 0; i < grainData.length; i += 1) {
-    const v = grainData[i] * 0.3;
-    imageData.data[i * 4] = v;
-    imageData.data[i * 4 + 1] = v;
-    imageData.data[i * 4 + 2] = v;
-    imageData.data[i * 4 + 3] = 20;
-  }
-  ctx.putImageData(imageData, 0, 0);
+// Rectangles the bubbles bounce off: the question block and, when shown, the audio controls.
+function getWalls() {
+  const walls = [];
+  const candidates = [questionEl, document.getElementById('audio-controls')];
+  candidates.forEach((el) => {
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) walls.push(rect);
+  });
+  return walls;
 }
 
-function updateGrain() {
-  for (let i = 0; i < grainData.length; i += 1) {
-    grainData[i] = Math.random() * 255;
+// ---- bubbles -------------------------------------------------------------
+let bubbles = [];
+let currentIndex = 0;
+let finished = false;
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function makeBubble(label, colorName, isBlank) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `bubble${isBlank ? ' bubble--blank' : ''}`;
+  el.style.setProperty('--bubble-color', BRAND[colorName]);
+  if (isBlank) {
+    el.setAttribute('aria-label', 'Burbuja vacía');
+  } else {
+    el.textContent = label;
+    el.setAttribute('aria-label', label);
+  }
+
+  const bubble = { el, label, isBlank, x: 0, y: 0, vx: 0, vy: 0, r: radius, popping: false };
+  el.addEventListener('click', () => onBubbleClick(bubble));
+  return bubble;
+}
+
+function circleHitsRect(x, y, r, rect) {
+  return x > rect.left - r && x < rect.right + r && y > rect.top - r && y < rect.bottom + r;
+}
+
+// Places a blank bubble where it overlaps neither another bubble nor a wall.
+function findFreeSpot(existing, walls) {
+  let best = null;
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const x = radius + Math.random() * (W - radius * 2);
+    const y = radius + Math.random() * (H - radius * 2);
+    const clearOfBubbles = existing.every((b) => Math.hypot(b.x - x, b.y - y) >= radius * 2 + GAP);
+    const clearOfWalls = walls.every((rect) => !circleHitsRect(x, y, radius + GAP, rect));
+    if (clearOfBubbles && clearOfWalls) return { x, y };
+    best = best || { x, y };
+  }
+  return best;
+}
+
+function randomVelocity() {
+  const angle = Math.random() * Math.PI * 2;
+  return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+}
+
+function renderQuestion(index) {
+  bubbles.forEach((b) => b.el.remove());
+  bubbles = [];
+
+  const question = QUESTIONS[index];
+  questionEl.textContent = question.text;
+  // Restart the entrance animation for each question.
+  questionEl.classList.remove('is-entering');
+  void questionEl.offsetWidth;
+  questionEl.classList.add('is-entering');
+
+  measure();
+
+  question.answers.forEach((answer) => {
+    const bubble = makeBubble(answer.label, answer.color, false);
+    bubble.x = clamp(answer.x * W, radius, W - radius);
+    bubble.y = clamp(answer.y * H, radius, H - radius);
+    Object.assign(bubble, randomVelocity());
+    bubbles.push(bubble);
+  });
+
+  const walls = getWalls();
+  for (let k = 0; k < BLANK_COUNT; k += 1) {
+    const colorName = BLANK_COLOR_ORDER[(index + k) % BLANK_COLOR_ORDER.length];
+    const bubble = makeBubble('', colorName, true);
+    const spot = findFreeSpot(bubbles, walls);
+    bubble.x = spot.x;
+    bubble.y = spot.y;
+    Object.assign(bubble, randomVelocity());
+    bubbles.push(bubble);
+  }
+
+  bubbles.forEach((b) => quizEl.appendChild(b.el));
+}
+
+function popBubble(bubble) {
+  bubble.popping = true;
+  bubble.el.disabled = true;
+  bubbles = bubbles.filter((b) => b !== bubble);
+
+  const keyframes = reducedMotion
+    ? [{ opacity: 1 }, { opacity: 0 }]
+    : [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.3 }];
+  const remove = () => bubble.el.remove();
+  if (typeof bubble.el.animate === 'function') {
+    const animation = bubble.el.animate(keyframes, { duration: POP_MS, easing: 'ease', fill: 'forwards' });
+    animation.onfinish = remove;
+  } else {
+    setTimeout(remove, POP_MS);
   }
 }
 
-// ---- particles -----------------------------------------------------------
-class Particle {
-  constructor() {
-    this.radius = 4 + Math.random() * 16;
-    this.x = Math.random() * (W + this.radius * 2) - this.radius;
-    this.y = Math.random() * (H + this.radius * 2) - this.radius;
-    this.vx = (Math.random() - 0.5) * 0.2;
-    this.vy = (Math.random() - 0.5) * 0.2;
-    this.color = NOIR_COLORS[Math.floor(Math.random() * NOIR_COLORS.length)];
-    this.opacity = 0.08 + Math.random() * 0.2;
-    this.pulse = Math.random() * Math.PI * 2;
-    this.pulseSpeed = 0.1 + Math.random() * 0.2;
-    this.driftX = (Math.random() - 0.5) * 0.08;
-    this.driftY = (Math.random() - 0.5) * 0.08;
-    this.glowIntensity = 0.3 + Math.random() * 0.7;
+function finishStation() {
+  if (finished) return;
+  finished = true;
+  saveAudioState();
+  saveExperienciaData();
+  window.location.href = NEXT_PAGE;
+}
+
+function onBubbleClick(bubble) {
+  if (bubble.popping || finished) return;
+
+  const correct = !bubble.isBlank && bubble.label === QUESTIONS[currentIndex].correct;
+  if (!correct) {
+    popBubble(bubble);
+    return;
   }
 
-  update() {
-    this.pulse += this.pulseSpeed * 0.016;
-    this.vx += this.driftX * 0.002;
-    this.vy += this.driftY * 0.002;
+  currentIndex += 1;
+  if (currentIndex >= QUESTIONS.length) {
+    finishStation();
+  } else {
+    renderQuestion(currentIndex);
+  }
+}
 
-    const speed = Math.hypot(mouseVel.x, mouseVel.y);
-    if (speed > 0.5 && mouse.x > NO_MOUSE) {
-      const dx = this.x - mouse.x;
-      const dy = this.y - mouse.y;
-      const dist = Math.hypot(dx, dy);
-      const maxDist = 280;
-      if (dist < maxDist && dist > 0) {
-        const strength = (1 - dist / maxDist) * Math.min(speed * 0.06, 3);
-        this.vx += mouseVel.x * 0.008 + (dx / dist) * strength * 0.3;
-        this.vy += mouseVel.y * 0.008 + (dy / dist) * strength * 0.3;
+// ---- physics -------------------------------------------------------------
+function bounceOffScreen(b) {
+  if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
+  if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+  if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
+  if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
+}
+
+function bounceOffRect(b, rect) {
+  const nearestX = clamp(b.x, rect.left, rect.right);
+  const nearestY = clamp(b.y, rect.top, rect.bottom);
+  let dx = b.x - nearestX;
+  let dy = b.y - nearestY;
+  const dist2 = dx * dx + dy * dy;
+  if (dist2 >= b.r * b.r) return;
+
+  let nx;
+  let ny;
+  let push;
+  if (dist2 > 0) {
+    const dist = Math.sqrt(dist2);
+    nx = dx / dist;
+    ny = dy / dist;
+    push = b.r - dist;
+  } else {
+    // Centre inside the rectangle: exit through the nearest edge.
+    const left = b.x - rect.left;
+    const right = rect.right - b.x;
+    const top = b.y - rect.top;
+    const bottom = rect.bottom - b.y;
+    const min = Math.min(left, right, top, bottom);
+    nx = 0;
+    ny = 0;
+    if (min === left) nx = -1;
+    else if (min === right) nx = 1;
+    else if (min === top) ny = -1;
+    else ny = 1;
+    push = min + b.r;
+  }
+
+  b.x += nx * push;
+  b.y += ny * push;
+  const vn = b.vx * nx + b.vy * ny;
+  if (vn < 0) {
+    b.vx -= 2 * vn * nx;
+    b.vy -= 2 * vn * ny;
+  }
+}
+
+// Equal-mass elastic collision: velocities exchange along the contact normal.
+function collideBubbles(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const minDist = a.r + b.r;
+  if (dist >= minDist || dist === 0) return;
+
+  const nx = dx / dist;
+  const ny = dy / dist;
+  const overlap = (minDist - dist) / 2;
+  a.x -= nx * overlap;
+  a.y -= ny * overlap;
+  b.x += nx * overlap;
+  b.y += ny * overlap;
+
+  const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+  if (rel < 0) {
+    a.vx += rel * nx;
+    a.vy += rel * ny;
+    b.vx -= rel * nx;
+    b.vy -= rel * ny;
+  }
+}
+
+function step(dt) {
+  if (!reducedMotion) {
+    bubbles.forEach((b) => {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+    });
+  }
+
+  const walls = getWalls();
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < bubbles.length; i += 1) {
+      for (let j = i + 1; j < bubbles.length; j += 1) {
+        collideBubbles(bubbles[i], bubbles[j]);
       }
     }
-
-    this.vx *= 0.99;
-    this.vy *= 0.99;
-    this.x += this.vx;
-    this.y += this.vy;
-
-    const margin = this.radius * 2;
-    if (this.x < -margin) this.x = W + margin;
-    if (this.x > W + margin) this.x = -margin;
-    if (this.y < -margin) this.y = H + margin;
-    if (this.y > H + margin) this.y = -margin;
+    bubbles.forEach((b) => {
+      walls.forEach((rect) => bounceOffRect(b, rect));
+      bounceOffScreen(b);
+    });
   }
 
-  draw() {
-    const pulseRadius = this.radius + Math.sin(this.pulse) * this.radius * 0.08;
-    const baseAlpha = this.opacity * (0.4 + 0.6 * Math.max(0, Math.sin(this.pulse + 1)));
-
-    const grad = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, pulseRadius);
-    grad.addColorStop(0, this.color + Math.floor(baseAlpha * 200).toString(16).padStart(2, '0'));
-    grad.addColorStop(0.3, this.color + Math.floor(baseAlpha * 120).toString(16).padStart(2, '0'));
-    grad.addColorStop(1, this.color + '00');
-
-    ctx.beginPath();
-    ctx.arc(this.x, this.y, pulseRadius, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(this.x - pulseRadius * 0.12, this.y - pulseRadius * 0.12, pulseRadius * 0.25, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(220,210,190,${baseAlpha * 0.1})`;
-    ctx.fill();
-  }
+  bubbles.forEach((b) => {
+    b.el.style.transform = `translate3d(${b.x - b.r}px, ${b.y - b.r}px, 0)`;
+  });
 }
 
-const particles = Array.from({ length: NUM_PARTICLES }, () => new Particle());
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min((now - lastFrame) / 1000, MAX_DT);
+  lastFrame = now;
+  step(dt);
+  requestAnimationFrame(frame);
+}
 
-// ---- floating buttons ----------------------------------------------------
-const floatBtns = [];
-
-FLOAT_BUTTON_IDS.forEach((id, index) => {
-  const el = document.getElementById(id);
-  el.addEventListener('click', handleComplete);
-
-  const angle = (index / FLOAT_BUTTON_IDS.length) * Math.PI * 2 + Math.random() * 0.5;
-  const dist = 80 + Math.random() * 120;
-
-  floatBtns.push({
-    el,
-    x: W / 2 + Math.cos(angle) * dist,
-    y: H / 2 + Math.sin(angle) * dist,
-    vx: (Math.random() - 0.5) * 0.05,
-    vy: (Math.random() - 0.5) * 0.05,
-    driftX: (Math.random() - 0.5) * 0.02,
-    driftY: (Math.random() - 0.5) * 0.02,
-    visible: true,
-  });
+// ---- start ---------------------------------------------------------------
+window.addEventListener('resize', () => {
+  measure();
+  bubbles.forEach((b) => { b.r = radius; });
 });
 
-function updateFloatBtns() {
-  floatBtns.forEach((b) => {
-    b.vx += b.driftX * 0.001;
-    b.vy += b.driftY * 0.001;
-
-    if (mouse.x > NO_MOUSE) {
-      const dx = b.x - mouse.x;
-      const dy = b.y - mouse.y;
-      const distM = Math.hypot(dx, dy);
-      const maxDist = 200;
-      if (distM < maxDist && distM > 0) {
-        const strength = (1 - distM / maxDist) * 0.15;
-        b.vx += (dx / distM) * strength * 0.02;
-        b.vy += (dy / distM) * strength * 0.02;
-      }
-    }
-
-    b.vx *= 0.98;
-    b.vy *= 0.98;
-    b.x += b.vx;
-    b.y += b.vy;
-
-    if (b.x < BUTTON_HALF_SIZE) { b.x = BUTTON_HALF_SIZE; b.vx *= -0.5; }
-    if (b.x > W - BUTTON_HALF_SIZE) { b.x = W - BUTTON_HALF_SIZE; b.vx *= -0.5; }
-    if (b.y < BUTTON_HALF_SIZE) { b.y = BUTTON_HALF_SIZE; b.vy *= -0.5; }
-    if (b.y > H - BUTTON_HALF_SIZE) { b.y = H - BUTTON_HALF_SIZE; b.vy *= -0.5; }
-
-    const distToMouse = Math.hypot(b.x - mouse.x, b.y - mouse.y);
-    const revealed = mouse.x > NO_MOUSE && distToMouse < FLASHLIGHT_REVEAL_DIST;
-
-    if (revealed !== b.visible) {
-      b.visible = revealed;
-      b.el.style.pointerEvents = revealed ? 'auto' : 'none';
-    }
-
-    const offset = `translate3d(${b.x - FLOAT_BUTTON_SIZE / 2}px, ${b.y - FLOAT_BUTTON_SIZE / 2}px, 0)`;
-
-    if (revealed) {
-      b.el.style.opacity = '1';
-      b.el.style.transform = `${offset} scale(1.15)`;
-      b.el.style.boxShadow = '0 0 40px rgba(200,180,160,0.35), 0 0 80px rgba(200,180,160,0.15), inset 0 0 30px rgba(200,180,160,0.12)';
-      b.el.style.borderColor = 'rgba(220,200,180,0.6)';
-    } else {
-      b.el.style.opacity = '0.6';
-      b.el.style.transform = `${offset} scale(1)`;
-      b.el.style.boxShadow = '0 0 20px rgba(180,165,145,0.2), inset 0 0 12px rgba(180,165,145,0.08)';
-      b.el.style.borderColor = 'rgba(180,165,145,0.15)';
-    }
-  });
-}
-
-// ---- animation loop ------------------------------------------------------
-function animate() {
-  updateGrain();
-  ctx.clearRect(0, 0, W, H);
-
-  const bgGrad = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.6);
-  bgGrad.addColorStop(0, '#0a0a0d');
-  bgGrad.addColorStop(0.5, '#070709');
-  bgGrad.addColorStop(1, '#020203');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  particles.forEach((particle) => particle.update());
-  particles.forEach((particle) => particle.draw());
-
-  updateFloatBtns();
-  drawFilmGrain();
-
-  const isOnScreen = mouse.x > 0 && mouse.x < W && mouse.y > 0 && mouse.y < H;
-
-  if (isOnScreen) {
-    const flicker = 1 - flashlightFlicker + 0.02;
-    const innerRadius = 40 * flicker;
-    const midRadius = 180 * flicker;
-    const outerRadius = 400 * flicker;
-
-    const lightGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, outerRadius);
-    lightGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    lightGrad.addColorStop(innerRadius / outerRadius, 'rgba(0,0,0,0)');
-    lightGrad.addColorStop(midRadius / outerRadius, `rgba(15,10,5,${0.3 * flicker})`);
-    lightGrad.addColorStop(1, `rgba(0,0,0,${0.92 * flicker})`);
-    ctx.fillStyle = lightGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    const midRadiusHalf = midRadius * 0.5;
-    const warmGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadiusHalf);
-    warmGrad.addColorStop(0, 'rgba(180,150,100,0.02)');
-    warmGrad.addColorStop(1, 'rgba(180,150,100,0)');
-    ctx.fillStyle = warmGrad;
-    ctx.fillRect(0, 0, W, H);
-
-    const beamGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, midRadius * 0.3);
-    beamGrad.addColorStop(0, 'rgba(200,180,140,0.015)');
-    beamGrad.addColorStop(1, 'rgba(200,180,140,0)');
-    ctx.fillStyle = beamGrad;
-    ctx.fillRect(0, 0, W, H);
-  } else {
-    ctx.fillStyle = 'rgba(0,0,0,0.95)';
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  const vignetteGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.2, W / 2, H / 2, Math.max(W, H) * 0.7);
-  vignetteGrad.addColorStop(0, 'rgba(0,0,0,0)');
-  vignetteGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
-  ctx.fillStyle = vignetteGrad;
-  ctx.fillRect(0, 0, W, H);
-
-  requestAnimationFrame(animate);
-}
-
 restoreAudioState();
-animate();
+measure();
+renderQuestion(currentIndex);
+requestAnimationFrame((now) => {
+  lastFrame = now;
+  frame(now);
+});

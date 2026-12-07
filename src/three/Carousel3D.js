@@ -1,14 +1,9 @@
 import * as THREE from 'three';
 import { isExperienciaComplete } from '../transmediaStorage.js';
 
-// Card count (one per artwork slot).
-const CARD_COUNT = 4;
-
-// Display order, top to bottom, when scrolling down (T6). Values are ARTWORK SLOTS
-// (the index in `artworks` / `experiencia_N_*`), so `artworks` is never reordered.
-// Order: La calle entra en la casa (3), Papilla Estelar (2), Cisnes reflejando
-// elefantes (0), El enigma de la hora (1).
-const DISPLAY_ORDER = [3, 2, 0, 1];
+// Cards, display order and artwork come from the registry (src/experiences.js): one card
+// per experience, in registry order (top to bottom when scrolling down). Each card's
+// `userData.index` is its storage slot, which clicks, completion and routing use.
 
 // Damped rotation. Smoothing: frame-rate-independent exponential damping +
 // clamped `delta` (no first-frame / hitch jumps). Lower k = even smoother,
@@ -75,9 +70,9 @@ function mod(x, n) {
 }
 
 export class Carousel3D {
-  constructor(artworkUrls = [], artworks = []) {
-    this.artworkUrls = artworkUrls;
-    this.artworks = artworks;
+  /** @param {ReadonlyArray<import('../experiences.js').Experience>} experiences in display order */
+  constructor(experiences = []) {
+    this.experiences = experiences;
     this.group = new THREE.Group();
     this.cards = [];
     this.currentRotation = 0;
@@ -148,7 +143,7 @@ export class Carousel3D {
   }
 
   _createCards() {
-    const count = CARD_COUNT;
+    const count = this.experiences.length;
     const imageLoader = new THREE.ImageLoader();
 
     const cw = this.cardWidth;
@@ -190,6 +185,7 @@ export class Carousel3D {
     `;
 
     for (let i = 0; i < count; i++) {
+      const experience = this.experiences[i];
       const uniforms = {
         uTexture: { value: null },
         uRepeat: { value: new THREE.Vector2(1, 1) },
@@ -211,8 +207,8 @@ export class Carousel3D {
       const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), material);
       card.position.set(0, 0, 0);
       card.userData = {
-        index: i,                       // artwork slot (clicks, completion and storage use this)
-        displayPos: DISPLAY_ORDER.indexOf(i),
+        index: experience.slot,         // storage slot (clicks, completion and storage use this)
+        displayPos: i,                  // position in the reel (registry order)
         desaturateUniform: uniforms.uDesaturate,
         opacityUniform: uniforms.uOpacity,
         isFront: false,
@@ -224,8 +220,8 @@ export class Carousel3D {
       this._hoverAmounts[i] = 0;
 
       // Artwork images from src/img (NOT src/img/OldImages).
-      if (this.artworkUrls[i]) {
-        imageLoader.load(this.artworkUrls[i], (image) => {
+      if (experience.image) {
+        imageLoader.load(experience.image, (image) => {
           uniforms.uTexture.value = makeCardTexture(image);
           uniforms.uRepeat.value.set(1, 1);
           uniforms.uOffset.value.set(0, 0);
@@ -246,7 +242,7 @@ export class Carousel3D {
 
   /** Degrees between adjacent cards (90° for 4 cards). */
   getCardStep() {
-    const count = this.cards.length || CARD_COUNT;
+    const count = this.cards.length || this.experiences.length;
     return 360 / count;
   }
 
@@ -271,7 +267,7 @@ export class Carousel3D {
     const count = this.cards.length;
     if (count === 0) return -1;
     const t = this.currentRotation / this.getCardStep();
-    return DISPLAY_ORDER[mod(Math.round(t), count)];
+    return this.experiences[mod(Math.round(t), count)].slot;
   }
 
   /**
@@ -300,11 +296,11 @@ export class Carousel3D {
       }
     }
 
-    // Position of the reel in card steps. 0 = display slot 0 is in front.
+    // Position of the reel in card steps. 0 = the first experience (registry order) is in front.
     const count = this.cards.length;
     const t = this.currentRotation / this.getCardStep();
     const frontPos = mod(Math.round(t), count);
-    const frontSlot = DISPLAY_ORDER[frontPos];
+    const frontSlot = this.experiences[frontPos].slot;
 
     for (let i = 0; i < count; i++) {
       const card = this.cards[i];

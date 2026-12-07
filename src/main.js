@@ -27,20 +27,19 @@ import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScree
 import { triggerGalaxyTransition } from './experienceTransition.js';
 import { CAPTURE_DURATION_MS } from './constants.js';
 import {
-  EXPERIENCIA_COUNT,
   areAllExperienciasComplete,
   clearAllTransmediaData,
   experienciaCompleteKey,
   experienciaDataKey,
   safeStorageSet
 } from './transmediaStorage.js';
+import { EXPERIENCES } from './experiences.js';
 
 const CAPTURE_DURATION_SECONDS = CAPTURE_DURATION_MS / 1000;
 const OUTPUT_WIDTH = 1920;
 const OUTPUT_HEIGHT = 1080;
 const FILE_NAME_PREFIX = 'kandinsky-behavior';
 const OBRA_COMPLETA_PAGE = 'obra-completa.html';
-const AUTO_COMPLETE_EXPERIENCIAS = [0, 1]; // stations not yet developed
 
 const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
@@ -54,35 +53,6 @@ let currentMetadata = null;
 let buildAnimationCancel = null;
 let captureService = null;
 let menuCarousel = null;
-
-const artworks = [
-  {
-    url: new URL('./img/CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg', import.meta.url).href,
-    title: 'Cisnes reflejando elefantes',
-    author: 'Salvador Dalí',
-    year: '1937'
-  },
-  {
-    url: new URL('./img/EL ENIGMA DE LA HORA EXPERIENCIA.jpg.jpeg', import.meta.url).href,
-    title: 'El enigma de la hora',
-    author: 'Giorgio de Chirico',
-    year: '1911'
-  },
-  {
-    url: new URL('./img/PAPILLA ESTELAR EXPERIENCIA 3.jpg.jpeg', import.meta.url).href,
-    title: 'Papilla Estelar',
-    author: 'Remedios Varo',
-    year: '1958'
-  },
-  {
-    url: new URL('./img/LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg', import.meta.url).href,
-    title: 'La calle entra en la casa',
-    author: 'Umberto Boccioni',
-    year: '1911'
-  },
-];
-
-const artworkUrls = artworks.map((artwork) => artwork.url);
 
 const isImmersiveExperience = !!document.getElementById('menu-carousel-section');
 const isCarouselMode = new URLSearchParams(window.location.search).has('carousel');
@@ -104,7 +74,7 @@ function saveExperienciaData(data) {
     safeStorageSet(experienciaDataKey(index), JSON.stringify(experienceData));
     safeStorageSet(experienciaCompleteKey(index), 'true');
 
-    if (areAllExperienciasComplete(EXPERIENCIA_COUNT)) {
+    if (areAllExperienciasComplete()) {
       setTimeout(() => { window.location.href = OBRA_COMPLETA_PAGE; }, 1000);
     }
   } catch (error) {
@@ -214,9 +184,9 @@ function setupDemoApp() {
 function setupImmersiveApp() {
   const mainApp = document.getElementById('main-app');
 
-  // Experiencias 0 y 1 aún no desarrolladas — se marcan como completadas automáticamente
-  for (const index of AUTO_COMPLETE_EXPERIENCIAS) {
-    safeStorageSet(experienciaCompleteKey(index), 'true');
+  // Experiencias aún no desarrolladas (registry: autoComplete) — se marcan como completadas automáticamente
+  for (const experience of EXPERIENCES) {
+    if (experience.autoComplete) safeStorageSet(experienciaCompleteKey(experience.slot), 'true');
   }
 
   dom.startButton.addEventListener('click', startCaptureFromCarousel);
@@ -226,7 +196,7 @@ function setupImmersiveApp() {
 
   captureService = createCaptureService(handleCaptureComplete);
 
-  menuCarousel = new MenuCarousel(artworkUrls, artworks);
+  menuCarousel = new MenuCarousel(EXPERIENCES);
 
   if (isCarouselMode) {
     if (introOverlay) introOverlay.classList.add('ended');

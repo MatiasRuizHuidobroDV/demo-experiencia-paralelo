@@ -3,14 +3,12 @@ import { Experience } from './three/Experience.js';
 import {
   showPasswordScreen,
   isPasswordScreenUnlocked,
-  clearPasswordScreenUnlocked,
-  PASSWORD_GATED_CAROUSEL_INDEX
+  clearPasswordScreenUnlocked
 } from './passwordScreen.js';
 import { areAllExperienciasComplete, clearAllTransmediaData } from './transmediaStorage.js';
+import { getExperienceBySlot, experienceHref } from './experiences.js';
 
 const OBRA_COMPLETA_PAGE = 'obra-completa.html';
-const EXPERIENCIA_2_PAGE = 'experiencia2.html';
-const EXPERIENCIA_1_PAGE = 'experiencia1.html';
 const HOME_PAGE = 'index.html';
 const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
 // Noir-Immersive: dark background only — no background video.
@@ -25,10 +23,10 @@ const WHEEL_ROTATION_SCALE = 0.44; // slightly more sensitive; still <0.45 so si
 const SNAP_DELAY_MS = 240;
 
 export class MenuCarousel {
-  constructor(artworkUrls = [], artworks = []) {
+  /** @param {ReadonlyArray<import('./experiences.js').Experience>} experiences in carousel order */
+  constructor(experiences = []) {
     this.section = document.getElementById('menu-carousel-section');
-    this.artworkUrls = artworkUrls;
-    this.artworks = artworks;
+    this.experiences = experiences;
     this.experience = null;
 
     this._targetRotation = 0;
@@ -75,11 +73,11 @@ export class MenuCarousel {
     // so the title only changes at rest-like moments.
     this._overlayState = { slot, moving };
     if (this._titleEl) {
-      const title = this.artworks[slot]?.title || '';
+      const title = getExperienceBySlot(slot)?.title || '';
       if (this._titleEl.textContent !== title) this._titleEl.textContent = title;
     }
     if (this._metaEl) {
-      const artwork = this.artworks[slot] || {};
+      const artwork = getExperienceBySlot(slot) || {};
       const meta = [artwork.author, artwork.year].filter(Boolean).join(' · ');
       if (this._metaEl.textContent !== meta) this._metaEl.textContent = meta;
       this._metaEl.classList.toggle('is-moving', moving);
@@ -182,7 +180,7 @@ export class MenuCarousel {
     if (!this.experience) {
       const wrapper = this.section.querySelector(CAROUSEL_WRAPPER_SELECTOR);
       if (wrapper) {
-        this.experience = new Experience(wrapper, this.artworkUrls, this.artworks);
+        this.experience = new Experience(wrapper, this.experiences);
         this.experience.init();
         this.experience.onCarouselClick((index) => this._onCarouselClick(index));
         this.experience.carousel.addOverlayListener((state) => this._updateOverlay(state));
@@ -218,27 +216,25 @@ export class MenuCarousel {
     this.experience = null;
   }
 
-  _onCarouselClick(index) {
+  /** @param {number} slot storage slot of the chosen experience */
+  _onCarouselClick(slot) {
+    const experience = getExperienceBySlot(slot);
+    if (!experience) return;
+
     // Password screen: transitional state before a specific navigation choice.
     // Shown once; successful entry persists (localStorage + sessionStorage).
-    if (index === PASSWORD_GATED_CAROUSEL_INDEX && !isPasswordScreenUnlocked()) {
+    if (experience.passwordGated && !isPasswordScreenUnlocked()) {
       showPasswordScreen({
-        trigger: { type: 'carousel', index },
-        onSuccess: () => this._navigateToExperience(index)
+        trigger: { type: 'carousel', index: slot },
+        onSuccess: () => this._navigateToExperience(experience)
       });
       return;
     }
 
-    this._navigateToExperience(index);
+    this._navigateToExperience(experience);
   }
 
-  _navigateToExperience(index) {
-    if (index === 2) {
-      window.location.href = EXPERIENCIA_2_PAGE;
-    } else if (index === 3) {
-      window.location.href = EXPERIENCIA_1_PAGE;
-    } else {
-      window.location.href = `demo.html?artwork=${index}`;
-    }
+  _navigateToExperience(experience) {
+    window.location.href = experienceHref(experience);
   }
 }

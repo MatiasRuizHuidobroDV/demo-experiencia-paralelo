@@ -3,10 +3,10 @@ import { Carousel3D } from './Carousel3D.js';
 import { ParticleSystem } from './ParticleSystem.js';
 
 export class Experience {
-  constructor(container, artworkUrls, artworks = []) {
+  constructor(container, experiences = []) {
     this.container = container;
     this.sceneManager = new SceneManager(container);
-    this.carousel = new Carousel3D(artworkUrls, artworks);
+    this.carousel = new Carousel3D(experiences);
     this.particles = new ParticleSystem({
       count: 250,
       spread: 8,
