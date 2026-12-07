@@ -5,11 +5,11 @@ import {
   isPasswordScreenUnlocked,
   clearPasswordScreenUnlocked
 } from './passwordScreen.js';
-import { areAllExperienciasComplete, clearAllTransmediaData } from './transmediaStorage.js';
-import { getExperienceBySlot, experienceHref } from './experiences.js';
+import { clearAllTransmediaData, isExperienciaComplete, isExperienciaLocked } from './transmediaStorage.js';
+import { getExperienceBySlot } from './experiences.js';
 
-const OBRA_COMPLETA_PAGE = 'obra-completa.html';
 const HOME_PAGE = 'index.html';
+const LOCKED_HINT = 'Completa las otras experiencias para desbloquearla';
 const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
 // Noir-Immersive: dark background only — no background video.
 
@@ -39,13 +39,6 @@ export class MenuCarousel {
     this._onWheel = (event) => this._handleWheel(event);
     this._onScroll = () => this._handleScroll();
 
-    const finalizarBtn = document.getElementById('finalizarBtn');
-    if (finalizarBtn) {
-      finalizarBtn.addEventListener('click', () => {
-        window.location.href = OBRA_COMPLETA_PAGE;
-      });
-    }
-
     const resetBtn = document.getElementById('resetBtn');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
@@ -72,13 +65,16 @@ export class MenuCarousel {
     // The pill and button follow the front card. They fade out while the reel moves,
     // so the title only changes at rest-like moments.
     this._overlayState = { slot, moving };
+    const locked = isExperienciaLocked(slot);
+    // Completed experiences can't be reopened: the button is dimmed like a locked one.
+    const done = isExperienciaComplete(slot);
     if (this._titleEl) {
       const title = getExperienceBySlot(slot)?.title || '';
       if (this._titleEl.textContent !== title) this._titleEl.textContent = title;
     }
     if (this._metaEl) {
       const artwork = getExperienceBySlot(slot) || {};
-      const meta = [artwork.author, artwork.year].filter(Boolean).join(' · ');
+      const meta = locked ? LOCKED_HINT : [artwork.author, artwork.year].filter(Boolean).join(' · ');
       if (this._metaEl.textContent !== meta) this._metaEl.textContent = meta;
       this._metaEl.classList.toggle('is-moving', moving);
     }
@@ -86,7 +82,8 @@ export class MenuCarousel {
     if (this._openBtn) {
       this._openBtn.dataset.slot = String(slot);
       this._openBtn.classList.toggle('is-moving', moving);
-      this._openBtn.disabled = moving;
+      this._openBtn.classList.toggle('is-locked', locked || done);
+      this._openBtn.disabled = moving || locked || done;
     }
   }
 
@@ -187,18 +184,13 @@ export class MenuCarousel {
       }
     }
 
-    this._updateFinalizarBtn();
     this.experience?.carousel.applyCompletionState();
+    // completion may have changed while the menu was hidden
+    if (this._overlayState) this._updateOverlay(this._overlayState);
     this.experience?.carousel.resetRotation();
     this.experience?.start();
     this._attachHandlers();
     this._updateArtworkLabel();
-  }
-
-  _updateFinalizarBtn() {
-    const btn = document.getElementById('finalizarBtn');
-    if (!btn) return;
-    btn.classList.toggle('hidden', !areAllExperienciasComplete());
   }
 
   hide() {
@@ -219,7 +211,8 @@ export class MenuCarousel {
   /** @param {number} slot storage slot of the chosen experience */
   _onCarouselClick(slot) {
     const experience = getExperienceBySlot(slot);
-    if (!experience) return;
+    // Locked (finale) and already-completed experiences are not reopened from the menu.
+    if (!experience || isExperienciaLocked(slot) || isExperienciaComplete(slot)) return;
 
     // Password screen: transitional state before a specific navigation choice.
     // Shown once; successful entry persists (localStorage + sessionStorage).
@@ -235,6 +228,6 @@ export class MenuCarousel {
   }
 
   _navigateToExperience(experience) {
-    window.location.href = experienceHref(experience);
+    window.location.href = experience.page;
   }
 }

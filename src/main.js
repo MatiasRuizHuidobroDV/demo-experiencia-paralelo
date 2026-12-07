@@ -184,11 +184,6 @@ function setupDemoApp() {
 function setupImmersiveApp() {
   const mainApp = document.getElementById('main-app');
 
-  // Experiencias aún no desarrolladas (registry: autoComplete) — se marcan como completadas automáticamente
-  for (const experience of EXPERIENCES) {
-    if (experience.autoComplete) safeStorageSet(experienciaCompleteKey(experience.slot), 'true');
-  }
-
   dom.startButton.addEventListener('click', startCaptureFromCarousel);
   dom.restartButton.addEventListener('click', resetImmersiveApp);
   dom.downloadPngButton.addEventListener('click', downloadPng);

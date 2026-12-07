@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isExperienciaComplete } from '../transmediaStorage.js';
+import { isExperienciaComplete, isExperienciaLocked } from '../transmediaStorage.js';
 
 // Cards, display order and artwork come from the registry (src/experiences.js): one card
 // per experience, in registry order (top to bottom when scrolling down). Each card's
@@ -25,6 +25,9 @@ const CARD_DIM = 0.78;
 
 // Completed cards: fully greyscale (T6: "completed paintings stay greyscale").
 const COMPLETED_DESATURATE = 1.0;
+
+// Locked cards (finale, before the others are done): greyscale and much darker.
+const LOCKED_DIM = 0.3;
 
 // --- Layout, measured from figma/CarouselScreen.png at 1920x1080 -----------------
 // The camera is a perspective camera at z = 12 with a 55° vertical FOV. Cards sit at
@@ -210,9 +213,11 @@ export class Carousel3D {
         index: experience.slot,         // storage slot (clicks, completion and storage use this)
         displayPos: i,                  // position in the reel (registry order)
         desaturateUniform: uniforms.uDesaturate,
+        dimUniform: uniforms.uDim,
         opacityUniform: uniforms.uOpacity,
         isFront: false,
         completed: false,
+        locked: false,
       };
 
       this.group.add(card);
@@ -343,14 +348,19 @@ export class Carousel3D {
     }
   }
 
-  /** Read localStorage completion markers; apply uDesaturate to completed cards. */
+  /** Read localStorage completion markers; style completed and locked cards. */
   applyCompletionState() {
     for (const card of this.cards) {
       const idx = card.userData.index;
       const completed = isExperienciaComplete(idx);
+      const locked = isExperienciaLocked(idx);
       card.userData.completed = completed;
+      card.userData.locked = locked;
       if (card.userData.desaturateUniform) {
-        card.userData.desaturateUniform.value = completed ? COMPLETED_DESATURATE : 0.0;
+        card.userData.desaturateUniform.value = completed || locked ? COMPLETED_DESATURATE : 0.0;
+      }
+      if (card.userData.dimUniform) {
+        card.userData.dimUniform.value = locked ? LOCKED_DIM : CARD_DIM;
       }
     }
   }
@@ -380,8 +390,8 @@ export class Carousel3D {
     this._pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this._pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     this._raycaster.setFromCamera(this._pointer, camera);
-    // hover raycast front card only; neighbours don't trigger hover
-    const meshes = this.cards.filter(c => c.userData.isFront);
+    // hover raycast front card only; neighbours and locked cards don't trigger hover
+    const meshes = this.cards.filter(c => c.userData.isFront && !c.userData.locked);
     const intersects = this._raycaster.intersectObjects(meshes);
     const index = intersects.length > 0 ? intersects[0].object.userData.index : -1;
     this.setHovered(index);

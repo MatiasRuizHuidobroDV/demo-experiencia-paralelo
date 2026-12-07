@@ -1,7 +1,7 @@
 // Shared localStorage contract for the transmedia flow.
 // Keys must stay stable: `experiencia_{slot}_data`, `experiencia_{slot}_complete`.
 // Slots come from the registry in ./experiences.js.
-import { EXPERIENCE_SLOTS } from './experiences.js';
+import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 
 export const EXPERIENCIAS_ALL_COMPLETE_KEY = 'experiencias_all_complete';
 
@@ -41,6 +41,12 @@ export function isExperienciaComplete(index) {
 /** @returns {boolean} true when every experience (every slot) is marked complete */
 export function areAllExperienciasComplete() {
   return EXPERIENCE_SLOTS.every(isExperienciaComplete);
+}
+
+/** @returns {boolean} true while the finale experience is still waiting for the others */
+export function isExperienciaLocked(index) {
+  if (!getExperienceBySlot(index)?.finale) return false;
+  return !EXPERIENCE_SLOTS.every((slot) => slot === index || isExperienciaComplete(slot));
 }
 
 /** Remove per-experience data + completion flags (keeps unrelated keys). */

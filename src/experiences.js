@@ -6,7 +6,7 @@
 // `experiencia_{slot}_complete` (see transmediaStorage.js) keep the stored data valid.
 //
 // Array order = carousel display order (top to bottom when scrolling down).
-// `slot` = storage slot = `?artwork=N` value = card identity. obraCompleta merges by
+// `slot` = storage slot = card identity. obraCompleta merges by
 // ascending slot (EXPERIENCE_SLOTS), so the final artwork does not depend on carousel order.
 
 const img = (file) => new URL(`./img/${file}`, import.meta.url).href;
@@ -15,15 +15,15 @@ const img = (file) => new URL(`./img/${file}`, import.meta.url).href;
  * @typedef {object} Experience
  * @property {string}  id            Readable id, used by code that needs one experience.
  * @property {number}  number        Figma/reading number (1–4). Informational only.
- * @property {number}  slot          Storage slot 0–3 (`experiencia_{slot}_*`, `?artwork=slot`).
+ * @property {number}  slot          Storage slot 0–3 (`experiencia_{slot}_*`).
  * @property {string}  title         Spanish title on the card.
  * @property {string}  author
  * @property {string}  year
  * @property {string}  image         URL of the painting used on the card.
  * @property {string}  page          HTML page the card opens.
- * @property {boolean} demoArtwork   true → opens `demo.html?artwork=<slot>` (capture flow).
  * @property {boolean} passwordGated true → password screen before opening.
- * @property {boolean} autoComplete  true → marked complete at startup (station not developed yet).
+ * @property {boolean} finale        true → locked until every other experience is complete;
+ *                                  it opens the final artwork and records no data.
  */
 
 /** @type {ReadonlyArray<Experience>} */
@@ -37,9 +37,8 @@ export const EXPERIENCES = Object.freeze([
     year: '1911',
     image: img('LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg'),
     page: 'experiencia1.html', // continues to burbujas.html
-    demoArtwork: false,
     passwordGated: true,
-    autoComplete: false,
+    finale: false,
   },
   {
     id: 'papilla',
@@ -50,9 +49,8 @@ export const EXPERIENCES = Object.freeze([
     year: '1958',
     image: img('PAPILLA ESTELAR EXPERIENCIA 3.jpg.jpeg'),
     page: 'experiencia2.html',
-    demoArtwork: false,
     passwordGated: false,
-    autoComplete: false,
+    finale: false,
   },
   {
     id: 'cisnes',
@@ -63,9 +61,8 @@ export const EXPERIENCES = Object.freeze([
     year: '1937',
     image: img('CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg'),
     page: 'cisnes.html',
-    demoArtwork: false,
     passwordGated: false,
-    autoComplete: false,
+    finale: false,
   },
   {
     id: 'enigma',
@@ -75,10 +72,9 @@ export const EXPERIENCES = Object.freeze([
     author: 'Giorgio de Chirico',
     year: '1911',
     image: img('EL ENIGMA DE LA HORA EXPERIENCIA.jpg.jpeg'),
-    page: 'demo.html',
-    demoArtwork: true,
+    page: 'obra-completa.html', // flashback + final artwork
     passwordGated: false,
-    autoComplete: true,
+    finale: true,
   },
 ]);
 
@@ -98,9 +94,3 @@ export function getExperienceById(id) {
   return EXPERIENCES.find((e) => e.id === id);
 }
 
-/** URL a carousel card opens. */
-export function experienceHref(experience) {
-  return experience.demoArtwork
-    ? `${experience.page}?artwork=${experience.slot}`
-    : experience.page;
-}
