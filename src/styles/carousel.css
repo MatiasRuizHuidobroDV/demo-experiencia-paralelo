@@ -227,7 +227,7 @@
     display: block;
     max-width: 96%;
     font-family: 'Poppins', var(--font-sans), sans-serif;
-    font-size: 2.9167vw;       /* 56px */
+    font-size: 2.25vw;         /* 43px (was 56px) */
     font-weight: 400;
     line-height: 1.1;
     text-align: center;

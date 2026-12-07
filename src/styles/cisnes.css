@@ -1,0 +1,186 @@
+/* "Cisnes reflejando elefantes" (cisnes.html). Pure black so the A5 layer, which has a
+   black ground, shows no edges against the page. --sheet-w/h are set by src/cisnes.js. */
+@layer components {
+  .cisnes-page {
+    min-height: 100vh;
+    overflow-x: hidden;
+    background: #000;
+  }
+
+  .cisnes-view {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    --sheet-w: 148mm;
+    --sheet-h: 210mm;
+    --side-w: max(180px, calc((100vw - var(--sheet-w)) / 2 - 48px));
+  }
+
+  .cisnes-sheet {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--sheet-w);
+    height: var(--sheet-h);
+    max-width: none; /* preflight would shrink it and break the physical size */
+    transform: translate(-50%, -50%);
+    user-select: none;
+  }
+
+  .is-calibrating .cisnes-sheet {
+    outline: 1px solid var(--color-accent);
+  }
+
+  .cisnes-side {
+    position: absolute;
+    z-index: 1;
+    width: min(300px, var(--side-w));
+    font-size: 0.9rem;
+  }
+
+  .cisnes-side-left { top: 24px; left: 24px; }
+
+  .cisnes-side-right {
+    right: 24px;
+    bottom: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .cisnes-title {
+    font-size: 1.4rem;
+    letter-spacing: -0.02em;
+  }
+
+  .cisnes-warning { color: var(--color-accent); }
+
+  .cisnes-link {
+    padding: 6px;
+    border: 0;
+    background: none;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 0.8rem;
+    text-decoration: underline;
+  }
+
+  .cisnes-calibration {
+    position: absolute;
+    z-index: 2;
+    right: 24px;
+    top: 24px;
+    width: min(300px, calc(100vw - 48px));
+    padding: 16px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 16px;
+    background: #111;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+
+  .cisnes-calibration p { margin: 0 0 12px; }
+
+  .cisnes-calibration-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .cisnes-calibration input[type="range"] { flex: 1; min-width: 0; }
+
+  .cisnes-step {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  /* ---- step 2 ----------------------------------------------------------- */
+  .cisnes-form {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .cisnes-form fieldset {
+    width: min(820px, 100%);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .cisnes-form legend {
+    width: 100%;
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+    font-weight: 700;
+    outline: none;
+  }
+
+  .cisnes-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin-top: 32px;
+  }
+
+  .cisnes-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    border: 2px solid var(--color-border-strong);
+    border-radius: var(--radius-panel);
+    cursor: pointer;
+    transition: border-color var(--motion-fast), background-color var(--motion-fast);
+  }
+
+  .cisnes-option:hover { background: var(--color-surface-soft); }
+
+  .cisnes-option:has(input:checked) {
+    border-color: var(--color-accent);
+    background: rgba(245, 181, 63, 0.1);
+  }
+
+  .cisnes-option input {
+    align-self: flex-end;
+    width: 20px;
+    height: 20px;
+  }
+
+  .cisnes-option-image {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    border: 1px dashed var(--color-border-strong);
+    border-radius: 16px;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 3rem;
+  }
+
+  .cisnes-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .cisnes-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
+  .cisnes-status { min-height: 1.7em; }
+}

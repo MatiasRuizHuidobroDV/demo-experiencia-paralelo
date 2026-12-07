@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cisnes reflejando elefantes — Paralelo</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+  </head>
+  <body class="cisnes-page">
+    <!-- step 1: the on-screen layer, at real A5 size, for the physical sheet -->
+    <main id="cisnesView" class="cisnes-view">
+      <img id="cisnesSheet" class="cisnes-sheet" alt="Capa de líneas para superponer la hoja" draggable="false" />
+
+      <div class="cisnes-side cisnes-side-left">
+        <h1 class="cisnes-title">Cisnes reflejando elefantes</h1>
+        <p>Toma la hoja que está dentro de la caja y apóyala sobre la imagen, haciendo coincidir los bordes.</p>
+        <p>Muévela suavemente y observa qué aparece.</p>
+        <p id="sizeWarning" class="cisnes-warning hidden" role="status">
+          La hoja A5 no entra en esta ventana. Usa pantalla completa.
+        </p>
+      </div>
+
+      <div class="cisnes-side cisnes-side-right">
+        <button id="continueBtn" class="primary" type="button">Ya lo vi</button>
+        <button id="fullscreenBtn" class="ghost" type="button">Pantalla completa</button>
+        <button id="calibrateBtn" class="cisnes-link" type="button">Ajustar tamaño (C)</button>
+      </div>
+
+      <div id="calibrationPanel" class="cisnes-calibration hidden" role="group" aria-label="Calibración de tamaño">
+        <p>Apoya la hoja A5 y ajusta hasta que sus bordes coincidan con el marco.</p>
+        <div class="cisnes-calibration-row">
+          <button id="smallerBtn" class="cisnes-step" type="button" aria-label="Achicar">−</button>
+          <input id="sizeSlider" type="range" min="50" max="200" step="0.25" aria-label="Escala de la imagen" />
+          <button id="biggerBtn" class="cisnes-step" type="button" aria-label="Agrandar">+</button>
+        </div>
+        <output id="sizeReadout"></output>
+        <div class="cisnes-calibration-row">
+          <button id="resetSizeBtn" class="cisnes-link" type="button">Restablecer</button>
+          <button id="closeCalibrationBtn" class="cisnes-link" type="button">Listo</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- step 2: what did you see? -->
+    <form id="cisnesForm" class="cisnes-form hidden" novalidate>
+      <fieldset>
+        <legend id="formTitle" tabindex="-1">¿Qué imágenes viste?</legend>
+        <p>Puedes elegir más de una.</p>
+        <div id="optionList" class="cisnes-options"></div>
+      </fieldset>
+      <div class="cisnes-actions">
+        <button id="backBtn" class="ghost" type="button">Volver a mirar</button>
+        <button id="submitBtn" class="primary" type="submit" disabled>Confirmar</button>
+      </div>
+      <p id="statusMsg" class="cisnes-status" role="status"></p>
+    </form>
+
+    <script type="module" src="/src/cisnes.js"></script>
+  </body>
+</html>

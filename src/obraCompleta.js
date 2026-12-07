@@ -7,6 +7,7 @@ import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { classifyKey } from './captureService.js';
+import { blendProfiles } from './cisnesProfile.js';
 import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import {
@@ -107,7 +108,8 @@ function loadAndMergeExperienceData(width, height) {
         slot,
         experience: getExperienceBySlot(slot),
         mouseEvents: normalizeMouse(data.mouseEvents, data.viewport, width, height),
-        keyEvents: normalizeKeys(data.keyEvents)
+        keyEvents: normalizeKeys(data.keyEvents),
+        profile: data.profile || null // stations that answer instead of recording (cisnes)
       };
       sources.push(source);
 
@@ -179,6 +181,18 @@ async function generateRandomArt() {
   revealArt({ animate: true });
 }
 
+/**
+ * Recorded behaviour, mixed with the profile a station computed from the visitor's answers.
+ * With nothing recorded, the answered profile stands alone.
+ */
+function resolveProfile(features, data, sources) {
+  const recorded = computeBehaviorProfile(features);
+  const answered = sources.find((source) => source.profile)?.profile;
+  if (!answered) return recorded;
+  const hasEvents = data.mouseEvents.length > 0 || data.keyEvents.length > 0;
+  return hasEvents ? blendProfiles(recorded, answered) : answered;
+}
+
 async function generateCombinedArt() {
   showProcessing();
 
@@ -192,7 +206,7 @@ async function generateCombinedArt() {
   }
 
   const features = analyzeBehavior(data);
-  const profile = computeBehaviorProfile(features);
+  const profile = resolveProfile(features, data, sources);
   const seed = await computeSeed(profile);
   const rng = mulberry32(seed);
   const composition = buildComposition(data, features, profile, rng);

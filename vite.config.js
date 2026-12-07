@@ -18,6 +18,7 @@ export default defineConfig({
         obraCompleta: page('obra-completa.html'),
         experiencia1: page('experiencia1.html'),
         experiencia2: page('experiencia2.html'),
+        cisnes: page('cisnes.html'),
       },
     },
   },

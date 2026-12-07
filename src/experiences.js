@@ -62,10 +62,10 @@ export const EXPERIENCES = Object.freeze([
     author: 'Salvador Dalí',
     year: '1937',
     image: img('CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg'),
-    page: 'demo.html',
-    demoArtwork: true,
+    page: 'cisnes.html',
+    demoArtwork: false,
     passwordGated: false,
-    autoComplete: true,
+    autoComplete: false,
   },
   {
     id: 'enigma',

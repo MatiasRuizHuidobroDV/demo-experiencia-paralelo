@@ -1,0 +1,176 @@
+// "Cisnes reflejando elefantes": show the monitor layer at physical A5 size, then ask
+// which figures the visitor saw and save the resulting profile.
+import { getExperienceById } from './experiences.js';
+import {
+  experienciaDataKey,
+  experienciaCompleteKey,
+  safeStorageGet,
+  safeStorageSet,
+  safeStorageRemove
+} from './transmediaStorage.js';
+import { CISNES_OPTIONS, computeCisnesProfile } from './cisnesProfile.js';
+
+const SHEET_URL = new URL('./img/PARALELO_BETA06_A5_CAPA_A_MONITOR.png', import.meta.url).href;
+const SLOT = getExperienceById('cisnes').slot;
+const NEXT_PAGE = 'index.html?carousel=true';
+
+// A5 portrait. The PNG is 1748×2480 px (A5 at 300 dpi), so both sides scale together.
+const A5_WIDTH_MM = 148;
+const A5_HEIGHT_MM = 210;
+
+// Browsers cannot know a monitor's physical pixel density: CSS assumes 96 px per inch.
+// The operator calibrates once per kiosk; the value is stored in DEVICE px per mm so it
+// survives browser zoom, and is not cleared by the experience resets.
+const CALIBRATION_KEY = 'cisnesDevicePxPerMm';
+const CSS_PX_PER_MM = 96 / 25.4;
+
+const $ = (id) => document.getElementById(id);
+const view = $('cisnesView');
+const sheet = $('cisnesSheet');
+const form = $('cisnesForm');
+const optionList = $('optionList');
+const submitBtn = $('submitBtn');
+const panel = $('calibrationPanel');
+const slider = $('sizeSlider');
+
+// ---- physical size -------------------------------------------------------
+const dpr = () => window.devicePixelRatio || 1;
+const defaultDevicePxPerMm = () => CSS_PX_PER_MM * dpr();
+
+function storedDevicePxPerMm() {
+  const value = Number.parseFloat(safeStorageGet(CALIBRATION_KEY));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** Current size as a percentage of the uncalibrated (CSS millimetre) size. */
+function currentScale() {
+  const stored = storedDevicePxPerMm();
+  return stored ? (stored / defaultDevicePxPerMm()) * 100 : 100;
+}
+
+function applySize() {
+  const pxPerMm = (storedDevicePxPerMm() ?? defaultDevicePxPerMm()) / dpr();
+  const width = A5_WIDTH_MM * pxPerMm;
+  const height = A5_HEIGHT_MM * pxPerMm;
+
+  view.style.setProperty('--sheet-w', `${width}px`);
+  view.style.setProperty('--sheet-h', `${height}px`);
+  slider.value = String(currentScale());
+  $('sizeReadout').textContent = `${currentScale().toFixed(2)} %`;
+  // never shrink to fit: a smaller image would not match the paper
+  $('sizeWarning').classList.toggle('hidden', height <= window.innerHeight + 1);
+}
+
+function setScale(percent) {
+  const clamped = Math.min(200, Math.max(50, percent));
+  safeStorageSet(CALIBRATION_KEY, String(defaultDevicePxPerMm() * (clamped / 100)));
+  applySize();
+}
+
+function toggleCalibration(open = panel.classList.contains('hidden')) {
+  panel.classList.toggle('hidden', !open);
+  view.classList.toggle('is-calibrating', open);
+  if (open) slider.focus();
+}
+
+sheet.src = SHEET_URL;
+applySize();
+window.addEventListener('resize', applySize);
+
+$('calibrateBtn').addEventListener('click', () => toggleCalibration());
+$('closeCalibrationBtn').addEventListener('click', () => toggleCalibration(false));
+$('smallerBtn').addEventListener('click', () => setScale(currentScale() - 0.25));
+$('biggerBtn').addEventListener('click', () => setScale(currentScale() + 0.25));
+$('resetSizeBtn').addEventListener('click', () => {
+  safeStorageRemove(CALIBRATION_KEY);
+  applySize();
+});
+slider.addEventListener('input', () => setScale(Number(slider.value)));
+
+document.addEventListener('keydown', (event) => {
+  if (view.classList.contains('hidden') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key.toLowerCase() === 'c') toggleCalibration();
+  else if (event.key === 'Escape') toggleCalibration(false);
+});
+
+const fullscreenBtn = $('fullscreenBtn');
+if (!document.fullscreenEnabled) fullscreenBtn.classList.add('hidden');
+fullscreenBtn.addEventListener('click', () => {
+  const request = document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen();
+  request.catch((error) => console.warn('Fullscreen unavailable:', error));
+});
+document.addEventListener('fullscreenchange', () => {
+  fullscreenBtn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+});
+
+// ---- steps ---------------------------------------------------------------
+function showQuestion(show) {
+  toggleCalibration(false);
+  view.classList.toggle('hidden', show);
+  form.classList.toggle('hidden', !show);
+  if (show) $('formTitle').focus();
+  else applySize();
+}
+
+$('continueBtn').addEventListener('click', () => showQuestion(true));
+$('backBtn').addEventListener('click', () => showQuestion(false));
+
+// ---- multiple choice -----------------------------------------------------
+for (const option of CISNES_OPTIONS) {
+  const label = document.createElement('label');
+  label.className = 'cisnes-option';
+
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.name = 'seen';
+  input.value = option.id;
+
+  const placeholder = document.createElement('span');
+  placeholder.className = 'cisnes-option-image';
+  placeholder.setAttribute('aria-hidden', 'true');
+  placeholder.textContent = '?';
+
+  const text = document.createElement('span');
+  text.textContent = option.label;
+
+  label.append(input, placeholder, text);
+  optionList.append(label);
+}
+
+const selectedIds = () => [...form.querySelectorAll('input[name="seen"]:checked')].map((input) => input.value);
+
+optionList.addEventListener('change', () => {
+  submitBtn.disabled = selectedIds().length === 0;
+});
+
+// ---- persistence ---------------------------------------------------------
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const selections = selectedIds();
+  const profile = computeCisnesProfile(selections);
+  if (!profile) return;
+
+  const data = {
+    mouseEvents: [],
+    keyEvents: [],
+    selections,
+    profile,
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    completedAt: new Date().toISOString()
+  };
+
+  const saved = safeStorageSet(experienciaDataKey(SLOT), JSON.stringify(data))
+    && safeStorageSet(experienciaCompleteKey(SLOT), 'true');
+  if (!saved) {
+    $('statusMsg').textContent = 'No se pudo guardar tu respuesta. Intenta de nuevo.';
+    return;
+  }
+
+  submitBtn.disabled = true;
+  $('statusMsg').textContent = '¡Gracias! Tu mirada ya es parte de la obra.';
+  setTimeout(() => {
+    window.location.href = NEXT_PAGE;
+  }, 900);
+});
