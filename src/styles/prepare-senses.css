@@ -1,0 +1,71 @@
+/* T0: prepare-senses screen rules, moved unchanged. Owner: T3. */
+@layer components {
+  /* ---- New Screens (Prepare & No Right Path) ---------------------------------- */
+  .prepare-senses {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .prepare-senses.is-visible { opacity: 1; }
+
+  .prepare-senses-content {
+    text-align: center;
+    max-width: 600px;
+  }
+
+  .prepare-senses-title {
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: clamp(1.5rem, 2.5vw, 3rem); /* 48px @ 1920x1080, responsive */
+    letter-spacing: -0.04em;
+    margin-bottom: 16px;
+    color: var(--color-text);
+  }
+
+  .prepare-senses-subtitle {
+    font-size: 1.1rem;
+    color: var(--color-muted);
+    margin-bottom: 48px;
+    line-height: 1.6;
+  }
+
+  .peripherals-grid {
+    display: flex;
+    gap: 48px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 48px;
+  }
+
+  .peripheral-icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-muted);
+  }
+
+  .peripheral-icon svg {
+    width: 80px;
+    height: 80px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    transform-origin: center;
+    animation: pulse-peripheral var(--motion-pulse);
+  }
+
+  .peripheral-icon span {
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+}

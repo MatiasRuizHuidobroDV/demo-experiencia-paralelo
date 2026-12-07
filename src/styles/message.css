@@ -1,0 +1,43 @@
+/* T0: no-right-path (message) screen rules, moved unchanged. Owner: T4. */
+@layer components {
+  .no-right-path {
+    position: fixed;
+    inset: 0;
+    z-index: 10001;
+    background: var(--color-bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+  }
+
+  .no-right-path.is-visible { opacity: 1; }
+
+  .no-right-path-content {
+    text-align: center;
+    max-width: 600px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .no-right-path-title {
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: clamp(2rem, 4.1667vw, 5rem); /* 80px @ 1920x1080, responsive */
+    letter-spacing: -0.04em;
+    margin-bottom: 16px;
+    color: var(--color-text);
+  }
+
+  .no-right-path-subtitle {
+    font-size: 1.1rem;
+    color: var(--color-muted);
+    margin-bottom: 40px;
+    line-height: 1.6;
+  }
+}

@@ -12,16 +12,23 @@
 ---------------------------------------------------------------------------- */
 
 @import "tailwindcss";
+@import "./styles/password.css";
+@import "./styles/intro.css";
+@import "./styles/prepare-senses.css";
+@import "./styles/message.css";
+@import "./styles/carousel.css";
+@import "./styles/bubbles.css";
+
 
 /* ---- Design tokens (Phase 1). Reconciled with DESIGN_GUIDE.md. ---------- */
 @theme {
   /* typography */
-  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Courier New", Courier, monospace;
 
   /* color: surfaces */
-  --color-bg: #0f1218;
-  --color-bg-overlay: #0f1218;
+  --color-bg: #141414;
+  --color-bg-overlay: #141414;
   --color-surface: rgba(14, 18, 28, 0.96);
   --color-surface-soft: rgba(255, 255, 255, 0.03);
 
@@ -277,472 +284,6 @@
     gap: 12px;
     margin-top: 18px;
   }
-
-  /* ---- Fullscreen intro (kiosk) ---------------------------------------- */
-  .fullscreen-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    display: grid;
-    place-items: center;
-    background: var(--color-bg-overlay);
-    color: var(--color-text);
-    overflow: hidden;
-    cursor: pointer;
-  }
-
-  .fullscreen-overlay.ended { display: none; }
-
-  .fullscreen-prompt {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    pointer-events: none;
-    text-align: center;
-    z-index: 2;
-  }
-
-  .fullscreen-prompt p {
-    font-size: 1.2rem;
-    margin: 0;
-    opacity: 0.9;
-  }
-
-  .play-icon {
-    font-size: 4rem;
-    opacity: 0.8;
-    animation: pulse-play var(--motion-pulse);
-  }
-
-  .fullscreen-video {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    background: #000;
-  }
-
-  /* ---- 3D carousel menu ------------------------------------------------- */
-  .menu-carousel-section {
-    position: fixed;
-    inset: 0;
-    z-index: 9997;
-    width: 100%;
-    height: 100%;
-    display: block;
-    overflow: hidden;
-    background: #0f1218;
-  }
-
-  .artwork-label {
-    position: fixed;
-    bottom: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    text-align: center;
-    pointer-events: none;
-    transition: opacity 0.4s ease;
-    opacity: 0;
-  }
-
-  .artwork-label.visible { opacity: 1; }
-
-  .artwork-label-title {
-    font-size: clamp(1rem, 2vw, 1.4rem);
-    color: rgba(255, 255, 255, 0.9);
-    font-weight: 500;
-    letter-spacing: 0.04em;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
-  }
-
-  .artwork-label-author {
-    font-size: clamp(0.75rem, 1.2vw, 0.9rem);
-    color: rgba(255, 255, 255, 0.55);
-    letter-spacing: 0.08em;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  }
-
-  .artwork-label-year {
-    font-size: clamp(0.65rem, 1vw, 0.75rem);
-    color: rgba(255, 255, 255, 0.35);
-    letter-spacing: 0.12em;
-    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  }
-
-  .artwork-label-title::before {
-    content: '';
-    display: block;
-    width: 40px;
-    height: 1px;
-    background: rgba(255, 255, 255, 0.25);
-    margin: 0 auto 10px;
-  }
-
-  .menu-background {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-  }
-
-  .menu-scroll-container {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-  }
-
-  .menu-section {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .menu-logo-block {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 10;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.8s ease;
-  }
-
-  .menu-logo {
-    max-width: 500px;
-    width: min(450px, 80vw);
-    display: block;
-  }
-
-  .menu-title {
-    font-size: clamp(2rem, 5vw, 3.4rem);
-    margin: 0;
-    letter-spacing: -0.04em;
-  }
-
-  .menu-carousel-section-inner {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .carousel-3d-wrapper {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: visible;
-  }
-
-  .carousel-3d-wrapper canvas {
-    display: block;
-    width: 100% !important;
-    height: 100% !important;
-    position: absolute;
-    inset: 0;
-  }
-
-  /* Three.js Carousel3D renders its own canvas inside .carousel-3d-wrapper.
-     (Legacy CSS-3D fallback `.carousel-3d` / `.carousel-item` removed.) */
-
-  .menu-scroll-indicator {
-    position: sticky;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 2;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.85rem;
-    text-align: center;
-    animation: pulse-indicator var(--motion-pulse);
-    pointer-events: none;
-    width: max-content;
-    max-width: 90vw;
-  }
-
-  .menu-bottom-section {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 3;
-    padding: 24px;
-    display: flex;
-    justify-content: center;
-    pointer-events: none;
-  }
-
-  .menu-bottom-section button { pointer-events: auto; }
-
-  .menu-bottom-space { width: 100%; height: 10vh; }
-
-  .finalizar-btn {
-    margin: 0 auto 12px;
-    display: block;
-    font-size: 1.1rem;
-    padding: 16px 36px;
-    animation: pulse-btn 2s ease-in-out infinite;
-  }
-
-  .reset-btn,
-  #resetFullBtn {
-    position: fixed;
-    top: 20px;
-    right: 20px;
-    z-index: 10000;
-    font-size: 0.8rem;
-    padding: 10px 20px;
-    opacity: 0.5;
-    transition: opacity 0.3s;
-    min-width: auto;
-  }
-
-  .reset-btn:hover,
-  #resetFullBtn:hover { opacity: 1; }
-
-  /* blurred, non-interactive glowing spots */
-  .menu-gradient-spot {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(120px);
-    opacity: 0.18;
-    pointer-events: none;
-  }
-
-  .menu-spot-1 {
-    width: 520px;
-    height: 520px;
-    background: radial-gradient(circle, var(--color-brand-teal) 0%, transparent 70%);
-    top: -150px;
-    left: -180px;
-    animation: float-spot 12s ease-in-out infinite;
-  }
-
-  .menu-spot-2 {
-    width: 680px;
-    height: 680px;
-    background: radial-gradient(circle, var(--color-brand-red) 0%, transparent 70%);
-    bottom: -200px;
-    right: -250px;
-    animation: float-spot 15s ease-in-out infinite reverse;
-  }
-
-  .menu-spot-3 {
-    width: 440px;
-    height: 440px;
-    background: radial-gradient(circle, var(--color-accent) 0%, transparent 70%);
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    animation: float-spot 18s ease-in-out infinite;
-  }
-
-  /* Noir-Immersive dark background only; background video removed. */
-
-  .neon-tree-canvas {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  /* ---- Noir stations (experiencia1 / burbujas) -------------------------- */
-  .noir-page {
-    background: #000;
-    overflow: hidden;
-    font-family: var(--font-mono);
-    cursor: none;
-  }
-
-  .video-container {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-  }
-
-  .video-container video {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: grayscale(1) contrast(1.4) brightness(0.5);
-  }
-
-  .noir-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(0, 0, 0, 0.6) 100%);
-    pointer-events: none;
-  }
-
-  .noir-overlay::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 2px,
-      rgba(0, 0, 0, 0.03) 2px,
-      rgba(0, 0, 0, 0.03) 4px
-    );
-    pointer-events: none;
-    z-index: 1;
-  }
-
-  .noir-content {
-    position: relative;
-    z-index: 3;
-    text-align: center;
-    pointer-events: auto;
-  }
-
-  .noir-divider {
-    width: 200px;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
-    margin: 0 auto 40px;
-  }
-
-  .noir-title {
-    font-size: clamp(1.8rem, 4vw, 3rem);
-    color: rgba(255, 255, 255, 0.85);
-    font-weight: 200;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-    text-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
-  }
-
-  .noir-subtitle {
-    font-size: clamp(0.8rem, 1.2vw, 1rem);
-    color: rgba(255, 255, 255, 0.35);
-    letter-spacing: 0.3em;
-    text-transform: uppercase;
-    margin-bottom: 50px;
-  }
-
-  .noir-btn {
-    position: relative;
-    pointer-events: auto;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: rgba(255, 255, 255, 0.8);
-    padding: 14px 48px;
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    letter-spacing: 0.25em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.4s ease;
-    backdrop-filter: blur(4px);
-  }
-
-  .noir-btn:hover {
-    border-color: rgba(255, 255, 255, 0.5);
-    color: #fff;
-    background: rgba(255, 255, 255, 0.08);
-    transform: translateY(-2px);
-  }
-
-  .noir-btn:active { transform: translateY(0); }
-
-  .noir-grain {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    opacity: 0.03;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-    background-repeat: repeat;
-    background-size: 256px 256px;
-  }
-
-  .cursor-glow {
-    position: fixed;
-    pointer-events: none;
-    width: 120px;
-    height: 120px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, transparent 70%);
-    transform: translate(-50%, -50%);
-    z-index: 4;
-  }
-
-  /* ---- Burbujas floating buttons --------------------------------------- */
-  .burbujas-page {
-    background: #050505;
-    overflow: hidden;
-    font-family: var(--font-mono);
-    cursor: none;
-  }
-
-  .float-btn {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 10;
-    width: 64px;
-    height: 64px;
-    padding: 0;
-    border-radius: 50%;
-    background: var(--color-noir-bg);
-    border: 1.5px solid var(--color-noir-border);
-    color: rgba(200, 185, 165, 0.55);
-    font-family: var(--font-mono);
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: auto;
-    will-change: transform;
-    user-select: none;
-    transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease, border-color 0.4s ease;
-    box-shadow: 0 0 15px rgba(180, 165, 145, 0.04), inset 0 0 10px rgba(180, 165, 145, 0.02);
-  }
-
-  .float-btn:hover {
-    border-color: rgba(200, 180, 160, 0.4);
-    color: rgba(220, 200, 180, 0.85);
-    background: rgba(40, 35, 30, 0.6);
-    box-shadow: 0 0 30px rgba(180, 165, 145, 0.12), inset 0 0 30px rgba(180, 165, 145, 0.05);
-  }
-
-  .float-btn-label { position: relative; z-index: 1; }
-
-  /* fullscreen canvas page */
-  .burbujas-page canvas {
-    display: block;
-    width: 100vw;
-    height: 100vh;
-  }
-
   /* ---- Audio controls (audioControl.js injects markup) ------------------ */
   .audio-controls {
     position: fixed;
@@ -828,116 +369,6 @@
     letter-spacing: 0.05em;
   }
 
-  /* ---- New Screens (Prepare & No Right Path) ---------------------------------- */
-  .prepare-senses {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    background: var(--color-bg);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    opacity: 0;
-    transition: opacity var(--motion-fast);
-  }
-
-  .prepare-senses.is-visible { opacity: 1; }
-
-  .prepare-senses-content {
-    text-align: center;
-    max-width: 600px;
-  }
-
-  .prepare-senses-title {
-    font-family: 'Poppins', var(--font-sans), sans-serif;
-    font-size: clamp(1.5rem, 2.5vw, 3rem); /* 48px @ 1920x1080, responsive */
-    letter-spacing: -0.04em;
-    margin-bottom: 16px;
-    color: var(--color-text);
-  }
-
-  .prepare-senses-subtitle {
-    font-size: 1.1rem;
-    color: var(--color-muted);
-    margin-bottom: 48px;
-    line-height: 1.6;
-  }
-
-  .peripherals-grid {
-    display: flex;
-    gap: 48px;
-    justify-content: center;
-    align-items: center;
-    margin-bottom: 48px;
-  }
-
-  .peripheral-icon {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    color: var(--color-muted);
-  }
-
-  .peripheral-icon svg {
-    width: 80px;
-    height: 80px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    transform-origin: center;
-    animation: pulse-peripheral var(--motion-pulse);
-  }
-
-  .peripheral-icon span {
-    font-size: 0.95rem;
-    letter-spacing: 0.04em;
-    color: var(--color-muted);
-  }
-
-  .no-right-path {
-    position: fixed;
-    inset: 0;
-    z-index: 10001;
-    background: var(--color-bg);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 24px;
-    opacity: 0;
-    transition: opacity var(--motion-fast);
-  }
-
-  .no-right-path.is-visible { opacity: 1; }
-
-  .no-right-path-content {
-    text-align: center;
-    max-width: 600px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-
-  .no-right-path-title {
-    font-family: 'Poppins', var(--font-sans), sans-serif;
-    font-size: clamp(2rem, 4.1667vw, 5rem); /* 80px @ 1920x1080, responsive */
-    letter-spacing: -0.04em;
-    margin-bottom: 16px;
-    color: var(--color-text);
-  }
-
-  .no-right-path-subtitle {
-    font-size: 1.1rem;
-    color: var(--color-muted);
-    margin-bottom: 40px;
-    line-height: 1.6;
-  }
-
   .galaxy-transition-overlay {
     position: fixed;
     inset: 0;
@@ -954,11 +385,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 56px;
-    min-height: 56px;
+    min-width: 0;
+    min-height: 0;
     margin-top: auto;
     margin-bottom: 24px;
-    padding: 10px 18px;
+    padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -974,17 +405,6 @@
     transition:
       transform var(--motion-fast),
       color var(--motion-fast);
-  }
-
-  /* rounded-cap `∨` chevron SVG inside the arrow (rounded arrow shape; still no box) */
-  .advance-arrow svg {
-    display: block;
-    width: 1.5em;
-    height: 1.5em;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    fill: none;
   }
 
   .advance-arrow:hover { color: #ffffff; background: transparent; border: 0; box-shadow: none; outline: none; }
@@ -1004,118 +424,65 @@
     pointer-events: none;
   }
 
-  /* Password screen — full-viewport transitional state, ABOVE intro video (z-index 9999) */
-  .password-screen {
-    --password-fade: 0.35s;
-    position: fixed;
-    inset: 0;
-    z-index: 10001;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    width: 100vw;
-    height: 100vh;
-    min-height: 100dvh;
-    overflow: hidden;
-    background: var(--color-bg-overlay);
-    color: var(--color-text);
-    font-family: inherit;
-    opacity: 0;
-    transition: opacity var(--password-fade, 0.35s) ease;
+
+  /* ---- Blob (T0) -------------------------------------------------------------
+     Decorative brand-colour spot from the Figma screens (style guide §5): a solid
+     colour softened by a ~105 px blur, full strength in the middle. Purely
+     decorative: pointer-events none; mark it aria-hidden="true" in markup.
+     Each screen sets its own size and position, e.g.
+       .blob { width: 29vw; height: 29vw; top: -4vw; left: 6vw; }
+     Put blobs in a container with position: relative; overflow: hidden; isolation: isolate
+     so they stay behind the content. Colour modifiers: teal, pink, green, yellow, blue, red. */
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(105px);
+    pointer-events: none;
   }
 
-  .password-screen.is-visible { opacity: 1; }
+  .blob--teal { background: var(--color-brand-teal); }
+  .blob--pink { background: var(--color-brand-pink); }
+  .blob--green { background: var(--color-brand-green); }
+  .blob--yellow { background: var(--color-brand-yellow); }
+  .blob--blue { background: var(--color-brand-blue); }
+  .blob--red { background: var(--color-brand-red); }
 
-  /* Figma-matched rounded pill — 1920×1080 source size 767 × 131.74.
-     100% field opacity, 59px radius, 8% noise + 20% radial fill + radial stroke. */
-  .password-entry {
+  /* ---- Glass pill (T0) ---------------------------------------------------------
+     764 x 131 at 1920x1080, expressed in vw so the shape holds on any 16:9 size.
+     Fully rounded. Layers, top to bottom:
+       1. a subtle translucent fill (padding-box),
+       2. an OPAQUE #141414 base (padding-box), so the border gradient below can
+          never show through the fill (the T1 bug),
+       3. the teal-to-purple gradient (border-box), visible only in the 1.5 px border.
+     Used by T1 (password field) and T6 (carousel title). Put text in it; it has no padding. */
+  .glass-pill {
     box-sizing: border-box;
-    min-width: 0;
-    width: min(767px, 100%);
-    height: 131.74px;
-    min-height: 131.74px;
-    border-radius: 59px;
-    padding: 0 30px;
-    cursor: text;
-    font-family: inherit;
-    font-weight: 650;
-    font-size: 1rem;
-    letter-spacing: 0.01em;
-    transition:
-      transform var(--motion-fast),
-      box-shadow var(--motion-fast);
-    appearance: none;
-    -webkit-appearance: none;
-    border: 1px solid transparent;
-    opacity: 1;
-    background-color: transparent;
+    width: 39.79vw;
+    height: 6.82vw;
+    border: 1.5px solid transparent;
+    border-radius: 999px;
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E"),
-      radial-gradient(
-        circle at top left,
-        rgba(0, 173, 200, 0.20) 0%,
-        rgba(0, 173, 200, 0.20) 22%,
-        rgba(70, 144, 212, 0.20) 100%
-      ),
-
-      radial-gradient(
-        circle at top left,
-        #98F9FF 0%,
-        #FFFFFF 25%,
-        #EABFFF 75%,
-        #8726B7 100%
-      );
-    background-position: 0 0, center, 0 0;
-    background-repeat: repeat, no-repeat, no-repeat;
-    background-size: 160px 160px, 100% 100%, 100% 100%;
+      radial-gradient(circle at top left, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 70%),
+      linear-gradient(#141414, #141414),
+      linear-gradient(135deg, var(--color-brand-teal) 0%, #8726b7 100%);
     background-origin: padding-box, padding-box, border-box;
     background-clip: padding-box, padding-box, border-box;
-    color: var(--color-text);
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.32);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.025),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.008),
-      0 10px 30px rgba(0, 0, 0, 0.20),
-      0 2px 8px rgba(0, 0, 0, 0.12);
-    backdrop-filter: blur(1px) saturate(1.02);
-    -webkit-backdrop-filter: blur(1px) saturate(1.02);
-    text-align: center;
-    line-height: 1.4;
-    animation: password-glass-shimmer 12s linear infinite;
+    color: #ffffff;
   }
 
-  /* Tiny living noise; disabled with prefers-reduced-motion. */
-  @keyframes password-glass-shimmer {
-    0%, 100% { background-position: 0 0, center, 0 0; }
-    50% { background-position: 4px 4px, center, 0 0; }
-  }
-
-  .password-entry::placeholder {
-    color: var(--color-muted);
-    opacity: 0.65;
-    text-align: center;
-    font-weight: 400;
-  }
-
-  .password-entry:hover { transform: translateY(-1px); }
-  .password-entry:active { transform: translateY(0); }
-
-  /* Suppress the global gold focus ring; the field keeps its gradient border. */
-  .password-entry:focus,
-  .password-entry:focus-visible { outline: none; }
-
-  /* Keep the 100% radial border; invalid feedback adds a red ring. */
-  .password-entry.is-invalid {
-    outline: 1px solid rgba(231, 80, 59, 0.85);
-    outline-offset: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .password-entry { animation: none; }
-  }
-
-  @media (max-width: 680px) {
-    .password-entry { width: 100%; min-width: 0; }
+  /* ---- Chevron (T0) ------------------------------------------------------------
+     .advance-arrow: a white chevron, no box or circle. The SVG is 103 x 52 px at
+     1920x1080 (5.36vw x 2.71vw) with a 10 px stroke. Its viewBox is 0 0 24 12, so the
+     stroke-width is 2.33 user units (10 px / (103 / 24)). Used by T3 and T4. */
+  .advance-arrow svg {
+    display: block;
+    width: 5.36vw;
+    height: 2.71vw;
+    stroke: currentColor;
+    stroke-width: 2.33;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
   }
 
   /* ---- spinner ---------------------------------------------------------- */
