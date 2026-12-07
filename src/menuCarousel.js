@@ -57,7 +57,45 @@ export class MenuCarousel {
       });
     }
 
+    // T6 overlay: title pill and "open" button for the front card (HTML over the canvas).
+    this._titleEl = document.getElementById('carousel-title');
+    this._pillEl = document.getElementById('carousel-title-pill');
+    this._openBtn = document.getElementById('carousel-open-btn');
+    this._metaEl = document.getElementById('carousel-meta');
+    this._overlayState = null;
+    if (this._openBtn) {
+      this._openBtn.addEventListener('click', () => this._onOpenClick());
+    }
+
     if (this.section) this.section.classList.add('hidden');
+  }
+
+  _updateOverlay({ slot, moving }) {
+    // The pill and button follow the front card. They fade out while the reel moves,
+    // so the title only changes at rest-like moments.
+    this._overlayState = { slot, moving };
+    if (this._titleEl) {
+      const title = this.artworks[slot]?.title || '';
+      if (this._titleEl.textContent !== title) this._titleEl.textContent = title;
+    }
+    if (this._metaEl) {
+      const artwork = this.artworks[slot] || {};
+      const meta = [artwork.author, artwork.year].filter(Boolean).join(' · ');
+      if (this._metaEl.textContent !== meta) this._metaEl.textContent = meta;
+      this._metaEl.classList.toggle('is-moving', moving);
+    }
+    if (this._pillEl) this._pillEl.classList.toggle('is-moving', moving);
+    if (this._openBtn) {
+      this._openBtn.dataset.slot = String(slot);
+      this._openBtn.classList.toggle('is-moving', moving);
+      this._openBtn.disabled = moving;
+    }
+  }
+
+  _onOpenClick() {
+    const state = this._overlayState;
+    if (!state || state.moving) return;
+    this._onCarouselClick(state.slot); // slot = original artwork index (routing, storage)
   }
 
   _attachHandlers() {
@@ -147,6 +185,7 @@ export class MenuCarousel {
         this.experience = new Experience(wrapper, this.artworkUrls, this.artworks);
         this.experience.init();
         this.experience.onCarouselClick((index) => this._onCarouselClick(index));
+        this.experience.carousel.addOverlayListener((state) => this._updateOverlay(state));
       }
     }
 

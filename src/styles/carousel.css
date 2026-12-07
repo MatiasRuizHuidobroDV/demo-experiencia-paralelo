@@ -192,42 +192,103 @@
   .reset-btn:hover,
   #resetFullBtn:hover { opacity: 1; }
 
-  /* blurred, non-interactive glowing spots */
-  .menu-gradient-spot {
+  /* ---- Carousel blobs (T6) -------------------------------------------------------
+     Decorative .blob spots from style guide §5 (carousel row). Centre and diameter
+     from the Figma screen, converted to left/top/size (1920x1080):
+       pink 1780,230 d380 · blue 130,670 d320 · blue 80,1060 d180. */
+  .carousel-blob-1 { width: 19.79vw; height: 19.79vw; left: 82.81vw; top: 3.70vh; }
+  .carousel-blob-2 { width: 16.67vw; height: 16.67vw; left: -1.56vw; top: 47.22vh; }
+  .carousel-blob-3 { width: 9.38vw; height: 9.38vw; left: -0.52vw; top: 89.81vh; }
+
+  /* ---- Front-card overlay (T6) ---------------------------------------------------
+     HTML over the WebGL canvas. The reel's front card is at y ≈ 479.5 px, so the pill
+     (y 403–534) and the button (⌀100, centre y 586) are positioned from 1920x1080. The
+     overlay itself ignores pointer events; only the button is clickable. */
+  .carousel-overlay {
     position: absolute;
-    border-radius: 50%;
-    filter: blur(120px);
-    opacity: 0.18;
+    inset: 0;
+    z-index: 4;
     pointer-events: none;
   }
 
-  .menu-spot-1 {
-    width: 520px;
-    height: 520px;
-    background: radial-gradient(circle, var(--color-brand-teal) 0%, transparent 70%);
-    top: -150px;
-    left: -180px;
-    animation: float-spot 12s ease-in-out infinite;
-  }
-
-  .menu-spot-2 {
-    width: 680px;
-    height: 680px;
-    background: radial-gradient(circle, var(--color-brand-red) 0%, transparent 70%);
-    bottom: -200px;
-    right: -250px;
-    animation: float-spot 15s ease-in-out infinite reverse;
-  }
-
-  .menu-spot-3 {
-    width: 440px;
-    height: 440px;
-    background: radial-gradient(circle, var(--color-accent) 0%, transparent 70%);
-    top: 50%;
+  .carousel-title-pill {
+    position: absolute;
     left: 50%;
-    transform: translate(-50%, -50%);
-    animation: float-spot 18s ease-in-out infinite;
+    top: 37.31vh;              /* y ≈ 403px */
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: opacity var(--motion-fast);
   }
+
+  .carousel-title-text {
+    display: block;
+    max-width: 96%;
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: 2.9167vw;       /* 56px */
+    font-weight: 400;
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
+    color: #ffffff;
+  }
+
+  .carousel-open-btn {
+    position: absolute;
+    left: 50%;
+    top: 49.63vh;              /* circle centre y ≈ 586px */
+    width: 5.21vw;             /* ⌀100px */
+    height: 5.21vw;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #000000;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: opacity var(--motion-fast), transform var(--motion-fast);
+  }
+
+  .carousel-open-btn svg {
+    width: 1.875vw;            /* 36px */
+    height: 1.875vw;
+    display: block;
+  }
+
+  .carousel-open-btn:hover { transform: translateX(-50%) scale(1.04); }
+  .carousel-open-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 4px; }
+  .carousel-open-btn:disabled { cursor: default; }
+
+  /* Artist and year, under the button. Smaller and quieter than the title pill, so the
+     painting stays the focus. Poppins 400, 1.15vw (22 px), 70% white. */
+  .carousel-meta-text {
+    position: absolute;
+    left: 50%;
+    top: 60.74vh;              /* y ≈ 656px, 20px below the button */
+    transform: translateX(-50%);
+    margin: 0;
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: 1.15vw;
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.7);
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    transition: opacity var(--motion-fast);
+  }
+
+  /* Hidden while the reel moves; the title updates while faded out. */
+  .carousel-title-pill.is-moving,
+  .carousel-open-btn.is-moving,
+  .carousel-meta-text.is-moving { opacity: 0; }
 
   /* Noir-Immersive dark background only; background video removed. */
 

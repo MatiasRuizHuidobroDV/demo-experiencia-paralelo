@@ -15,26 +15,29 @@
 
   .fullscreen-overlay.ended { display: none; }
 
+  /* Start state: logo + "Haz click" line, centred on the dark background. Hidden on click. */
   .fullscreen-prompt {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 1.6vw;
     pointer-events: none;
     text-align: center;
     z-index: 2;
   }
 
-  .fullscreen-prompt p {
-    font-size: 1.2rem;
-    margin: 0;
-    opacity: 0.9;
+  /* Resting logo: about 860 px wide at 1920×1080 (44.8 vw). */
+  .intro-logo {
+    display: block;
+    width: 44.8vw;
+    max-width: 90vw;
+    height: auto;
   }
 
-  .play-icon {
-    font-size: 4rem;
-    opacity: 0.8;
-    animation: pulse-play var(--motion-pulse);
+  .fullscreen-prompt p {
+    font-size: clamp(0.8rem, 0.95vw, 1.1rem);
+    margin: 0;
+    opacity: 0.75;
   }
 
   .fullscreen-video {
@@ -44,5 +47,22 @@
     height: 100%;
     object-fit: cover;
     background: #000;
+  }
+
+  /* Source video: decoded for the keyer, never shown directly (it has a white background). */
+  .intro-source {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Keyed output (src/introKeyer.js): transparent where the white was, shown while playing. */
+  .intro-key-canvas {
+    display: none;
+    background: transparent;
+    pointer-events: none;
+  }
+
+  .fullscreen-overlay.is-playing .intro-key-canvas {
+    display: block;
   }
 }

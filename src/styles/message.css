@@ -1,24 +1,53 @@
-/* T0: no-right-path (message) screen rules, moved unchanged. Owner: T4. */
+/* No-right-path (message) screen, T4. Owner: T4. Reference: figma/NoRightPathScreen.png,
+   style guide §3–5.
+
+   Measured at 1920x1080. Horizontal values are in vw and vertical values in vh, so a 16:9
+   window (for example 1366x768) keeps the same proportions.
+   Px-to-unit: 1vw = 19.2px, 1vh = 10.8px at 1920x1080.
+
+   - Two centred lines, Poppins 500, 48px (2.5vw). Line centres at y ≈ 526 and 580, so the
+     line height is 54px (2.8125vw) and the block starts at y ≈ 499 (46.2vh).
+   - Chevron (.advance-arrow, from T0): centred, centre at y ≈ 895, so its bottom edge is 159px
+     above the screen bottom (8.28vw).
+   - Blobs (style guide §5 table): yellow centre 1655,490 d470; green centre 1630,915 d540.
+     Positioned as left = cx - d/2 and top = cy - d/2.
+*/
 @layer components {
   .no-right-path {
     position: fixed;
     inset: 0;
     z-index: 10001;
     background: var(--color-bg);
+    overflow: hidden;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 24px;
+    justify-content: flex-end;
+    padding: 0 24px;
     opacity: 0;
     transition: opacity var(--motion-fast);
   }
 
   .no-right-path.is-visible { opacity: 1; }
 
+  /* Blobs sit behind the text: they come first in the DOM and the content has z-index 1. */
+  .no-right-path-blob-1 { /* yellow 1655,490 d470 */
+    width: 24.48vw; height: 24.48vw; left: 73.96vw; top: 23.61vh;
+  }
+
+  .no-right-path-blob-2 { /* green 1630,915 d540 */
+    width: 28.13vw; height: 28.13vw; left: 70.83vw; top: 59.72vh;
+  }
+
   .no-right-path-content {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    top: 46.2vh;               /* block starts at y ≈ 499px */
     text-align: center;
-    max-width: 600px;
+    max-width: none;
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -27,17 +56,17 @@
   }
 
   .no-right-path-title {
+    margin: 0;
     font-family: 'Poppins', var(--font-sans), sans-serif;
-    font-size: clamp(2rem, 4.1667vw, 5rem); /* 80px @ 1920x1080, responsive */
-    letter-spacing: -0.04em;
-    margin-bottom: 16px;
-    color: var(--color-text);
+    font-size: 2.5vw;          /* 48px */
+    font-weight: 500;
+    line-height: 2.8125vw;     /* 54px: line centres at y ≈ 526 and 580 */
+    letter-spacing: 0;
+    color: #ffffff;
   }
 
-  .no-right-path-subtitle {
-    font-size: 1.1rem;
-    color: var(--color-muted);
-    margin-bottom: 40px;
-    line-height: 1.6;
+  /* Chevron centred at y ≈ 895px (bottom edge 159px above the screen bottom). */
+  .no-right-path .advance-arrow {
+    margin-bottom: 8.28vw;
   }
 }

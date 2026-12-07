@@ -1,4 +1,5 @@
 // App orchestration: kiosk flow, intro video, capture, art pipeline, persistence.
+import { createIntroKeyer } from './introKeyer.js';
 import {
   dom,
   showIntroPanel,
@@ -44,7 +45,9 @@ const AUTO_COMPLETE_EXPERIENCIAS = [0, 1]; // stations not yet developed
 const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
 const introVideo = document.getElementById('introVideo');
+const introKeyCanvas = document.getElementById('introKeyCanvas');
 const fullscreenPrompt = document.querySelector('.fullscreen-prompt');
+let introKeyer = null; // WebGL white-remover for the logo video (null → static logo fallback)
 
 let currentComposition = null;
 let currentMetadata = null;
@@ -55,13 +58,13 @@ let menuCarousel = null;
 const artworks = [
   {
     url: new URL('./img/CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg', import.meta.url).href,
-    title: 'Swans Reflecting Elephants',
+    title: 'Cisnes reflejando elefantes',
     author: 'Salvador Dalí',
     year: '1937'
   },
   {
     url: new URL('./img/EL ENIGMA DE LA HORA EXPERIENCIA.jpg.jpeg', import.meta.url).href,
-    title: 'The Enigma of an Hour',
+    title: 'El enigma de la hora',
     author: 'Giorgio de Chirico',
     year: '1911'
   },
@@ -73,7 +76,7 @@ const artworks = [
   },
   {
     url: new URL('./img/LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg', import.meta.url).href,
-    title: 'The Street Enters the House',
+    title: 'La calle entra en la casa',
     author: 'Umberto Boccioni',
     year: '1911'
   },
@@ -254,13 +257,22 @@ function setupIntroVideo() {
 
   introVideo.src = introVideoUrl;
   introVideo.addEventListener('ended', handleIntroVideoEnded);
+  introKeyer = createIntroKeyer(introVideo, introKeyCanvas);
 
   // Adjuntar SOLO el listener de click - NO reproducir automáticamente
   if (introOverlay) {
     const playHandler = async () => {
+      // No WebGL: keep the static logo and advance on click (T2 fallback).
+      if (!introKeyer) {
+        introOverlay.removeEventListener('click', playHandler);
+        handleIntroVideoEnded();
+        return;
+      }
       try {
         await introVideo.play();
         if (fullscreenPrompt) fullscreenPrompt.classList.add('hidden');
+        introOverlay.classList.add('is-playing');
+        introKeyer.start();
         introOverlay.removeEventListener('click', playHandler);
       } catch (error) {
         console.warn('Error playing video:', error);
@@ -276,6 +288,7 @@ function setupIntroVideo() {
 let postIntroSequenceRunning = false;
 
 function handleIntroVideoEnded() {
+  if (introKeyer) introKeyer.stop();
   if (introOverlay) introOverlay.classList.add('ended');
   void runPostIntroSequence();
 }

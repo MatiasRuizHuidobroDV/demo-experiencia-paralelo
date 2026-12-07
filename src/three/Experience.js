@@ -1,7 +1,6 @@
 import { SceneManager } from './SceneManager.js';
 import { Carousel3D } from './Carousel3D.js';
 import { ParticleSystem } from './ParticleSystem.js';
-import { NeonTree3D } from './NeonTree3D.js';
 
 export class Experience {
   constructor(container, artworkUrls, artworks = []) {
@@ -12,14 +11,12 @@ export class Experience {
       count: 250,
       spread: 8,
     });
-    this.neonTree = new NeonTree3D();
     this._started = false;
   }
 
   init() {
     this.sceneManager.add(this.carousel);
     this.sceneManager.add(this.particles);
-    this.sceneManager.add(this.neonTree);
 
     this._setupPointerEvents();
   }

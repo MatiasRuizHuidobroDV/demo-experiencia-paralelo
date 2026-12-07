@@ -1,61 +1,109 @@
-/* T0: prepare-senses screen rules, moved unchanged. Owner: T3. */
+/* "Prepara tus sentidos" screen (T3). Owner: T3. Reference: figma/PrepareSensesScreen.png,
+   style guide §4–5.
+
+   Layout is measured at 1920x1080 and written in vw (horizontal) and vh (vertical). On a 16:9
+   window both scale to the same proportions, so 1366x768 matches 1920x1080.
+   Px-to-unit: 1vw = 19.2px, 1vh = 10.8px at 1920x1080.
+
+   - Text block: left edge x = 125px (6.51vw). Lead line centre y ≈ 428px, headline line centres
+     y ≈ 510 and 590, icon row y ≈ 700.
+   - Chevron (.advance-arrow, from T0): centred, bottom edge about 105px above the screen bottom
+     (5.47vw, so it keeps the same ratio on 16:9).
+   - Blobs (style guide §5 table): centre and diameter converted to left/top/size. Each blob is
+     positioned from its centre, so left = cx - d/2 and top = cy - d/2.
+   - Blobs are decorative and pointer-events: none (from the T0 .blob component).
+*/
 @layer components {
-  /* ---- New Screens (Prepare & No Right Path) ---------------------------------- */
+  /* ---- Screen -------------------------------------------------------------------- */
   .prepare-senses {
     position: fixed;
     inset: 0;
     z-index: 10000;
     background: var(--color-bg);
+    overflow: hidden;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    padding: 24px;
+    justify-content: flex-end;
+    padding: 0 24px;
     opacity: 0;
     transition: opacity var(--motion-fast);
   }
 
   .prepare-senses.is-visible { opacity: 1; }
 
+  /* Blobs sit behind the text (DOM order first, plus z-index on content). */
+  .prepare-senses-blob-1 { /* red 1110,230 d580 */
+    width: 30.21vw; height: 30.21vw; left: 42.71vw; top: -5.56vh;
+  }
+  .prepare-senses-blob-2 { /* blue 1565,150 d390 */
+    width: 20.31vw; height: 20.31vw; left: 71.35vw; top: -4.17vh;
+  }
+  .prepare-senses-blob-3 { /* pink 1375,625 d660 */
+    width: 34.38vw; height: 34.38vw; left: 54.43vw; top: 27.32vh;
+  }
+  .prepare-senses-blob-4 { /* teal 335,920 d520 */
+    width: 27.08vw; height: 27.08vw; left: 3.91vw; top: 61.11vh;
+  }
+  .prepare-senses-blob-5 { /* teal 95,550 d200 */
+    width: 10.42vw; height: 10.42vw; left: -0.26vw; top: 41.67vh;
+  }
+
+  /* ---- Text block (left-aligned) ---------------------------------------------- */
   .prepare-senses-content {
-    text-align: center;
-    max-width: 600px;
+    position: absolute;
+    z-index: 1;
+    left: 6.51vw;              /* x = 125px */
+    top: 36.96vh;              /* lead line centre ≈ y 428px */
+    text-align: left;
+    max-width: none;
   }
 
+  /* Level 1 headline is the largest text; the lead-in sits above it. Both are Poppins 400. */
   .prepare-senses-title {
+    display: block;
+    margin: 0;
     font-family: 'Poppins', var(--font-sans), sans-serif;
-    font-size: clamp(1.5rem, 2.5vw, 3rem); /* 48px @ 1920x1080, responsive */
-    letter-spacing: -0.04em;
-    margin-bottom: 16px;
-    color: var(--color-text);
+    font-weight: 400;
+    color: #ececec;
   }
 
-  .prepare-senses-subtitle {
-    font-size: 1.1rem;
-    color: var(--color-muted);
-    margin-bottom: 48px;
-    line-height: 1.6;
+  .prepare-senses-lead {
+    display: block;
+    font-size: 2.5vw;          /* 48px */
+    line-height: 1.2;
   }
 
+  .prepare-senses-headline {
+    display: block;
+    margin-top: 0.7vw;         /* ~13px gap after the lead */
+    font-size: 4.1667vw;       /* 80px */
+    line-height: 1;            /* line centres ≈ y 510 and 590 */
+    letter-spacing: -0.01em;
+    color: #ffffff;
+  }
+
+  /* ---- Peripheral icons (level 3: quiet, secondary) ---------------------------- */
   .peripherals-grid {
     display: flex;
-    gap: 48px;
-    justify-content: center;
-    align-items: center;
-    margin-bottom: 48px;
+    gap: 2.6vw;
+    justify-content: flex-start;
+    align-items: flex-start;
+    margin-top: 1.25vw;        /* icon row ≈ y 700px (24px below the headline) */
   }
 
   .peripheral-icon {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    color: var(--color-muted);
+    align-items: flex-start;
+    gap: 0.6vw;
+    color: rgba(255, 255, 255, 0.6);
   }
 
   .peripheral-icon svg {
-    width: 80px;
-    height: 80px;
+    width: 2.92vw;             /* 56px */
+    height: 2.92vw;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
@@ -64,8 +112,16 @@
   }
 
   .peripheral-icon span {
-    font-size: 0.95rem;
-    letter-spacing: 0.04em;
-    color: var(--color-muted);
+    font-family: 'Poppins', var(--font-sans), sans-serif;
+    font-size: 0.94vw;         /* 18px */
+    line-height: 1.2;
+    letter-spacing: 0;
+    color: inherit;
+  }
+
+  /* ---- Advance control (T0 chevron) -------------------------------------------- */
+  /* Centred, bottom edge ≈ 105px above the screen bottom (style guide §4). */
+  .prepare-senses .advance-arrow {
+    margin-bottom: 5.47vw;
   }
 }

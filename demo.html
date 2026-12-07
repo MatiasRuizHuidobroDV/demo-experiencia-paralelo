@@ -10,11 +10,13 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
   </head>
   <body class="kiosk-page">
-    <!-- Intro fullscreen (no autoplay; click to play) -->
+    <!-- Intro fullscreen (no autoplay; click to play). Static logo on dark until click; then the
+         logo video is keyed (white removed) onto #introKeyCanvas by src/introKeyer.js. -->
     <div id="fullscreen-intro" class="fullscreen-overlay">
-      <video id="introVideo" class="fullscreen-video" muted playsinline preload="auto"></video>
+      <video id="introVideo" class="fullscreen-video intro-source" muted playsinline preload="auto" aria-hidden="true"></video>
+      <canvas id="introKeyCanvas" class="fullscreen-video intro-key-canvas" aria-hidden="true"></canvas>
       <div class="fullscreen-prompt">
-        <div class="play-icon" aria-hidden="true">▶</div>
+        <img class="intro-logo" src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo" />
         <p>Haz click para comenzar</p>
       </div>
     </div>
@@ -55,9 +57,17 @@
       aria-hidden="true"
       lang="es"
     >
+      <!-- T3: decorative brand blobs (style guide §5). Purely visual. -->
+      <div class="blob blob--red prepare-senses-blob-1" aria-hidden="true"></div>
+      <div class="blob blob--blue prepare-senses-blob-2" aria-hidden="true"></div>
+      <div class="blob blob--pink prepare-senses-blob-3" aria-hidden="true"></div>
+      <div class="blob blob--teal prepare-senses-blob-4" aria-hidden="true"></div>
+      <div class="blob blob--teal prepare-senses-blob-5" aria-hidden="true"></div>
       <div class="prepare-senses-content">
-        <h1 class="prepare-senses-title" id="prepare-senses-title">Prepara tus sentidos porque</h1>
-        <p class="prepare-senses-subtitle">Conecta tu teclado y tu mouse, y ponte auriculares. Tu ritmo se convertirá en obra.</p>
+        <h1 class="prepare-senses-title" id="prepare-senses-title">
+          <span class="prepare-senses-lead">Prepara tus sentidos porque</span>
+          <span class="prepare-senses-headline">Todo tiene un lado paralelo.<br>Estás por conocerlo.</span>
+        </h1>
         <div class="peripherals-grid">
           <div class="peripheral-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -96,8 +106,11 @@
       aria-hidden="true"
       lang="es"
     >
+      <!-- T4: decorative brand blobs (style guide §5). Purely visual. -->
+      <div class="blob blob--yellow no-right-path-blob-1" aria-hidden="true"></div>
+      <div class="blob blob--green no-right-path-blob-2" aria-hidden="true"></div>
       <div class="no-right-path-content">
-        <h1 class="no-right-path-title" id="no-right-path-title">Todo tiene un lado paralelo.<br>Estás por conocerlo.</h1>
+        <h1 class="no-right-path-title" id="no-right-path-title">No existe un camino incorrecto<br>el único camino correcto es el que vos elijas</h1>
       </div>
       <button type="button" class="advance-arrow" aria-label="Continuar"><svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3l10 6 10-6"></path></svg></button>
     </section>

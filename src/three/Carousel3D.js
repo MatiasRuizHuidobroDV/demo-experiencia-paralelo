@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { isExperienciaComplete } from '../transmediaStorage.js';
 
-// Noir-Immersive palette (brand), but NO color-cycling border on artworks.
-// Card border removed; only rounded corners remain.
-// (brand colors Teal #00adc8 / Red #e7503b / Pink #f49dd3 used elsewhere.)
-
-// Card count
+// Card count (one per artwork slot).
 const CARD_COUNT = 4;
 
-// ROLODEX (vertical reel) — NOT a spiral.
-// Cards in a vertical ring around a HORIZONTAL (X) axis; reel spins vertically.
-const ROLODEX_RADIUS = 2.5;
-const ROTATION_AXIS = new THREE.Vector3(1, 0, 0);
-const ROTATION_ORDER = 'XYZ';
+// Display order, top to bottom, when scrolling down (T6). Values are ARTWORK SLOTS
+// (the index in `artworks` / `experiencia_N_*`), so `artworks` is never reordered.
+// Order: La calle entra en la casa (3), Papilla Estelar (2), Cisnes reflejando
+// elefantes (0), El enigma de la hora (1).
+const DISPLAY_ORDER = [3, 2, 0, 1];
 
 // Damped rotation. Smoothing: frame-rate-independent exponential damping +
 // clamped `delta` (no first-frame / hitch jumps). Lower k = even smoother,
@@ -29,75 +25,32 @@ const HOVER_SCALE = 0.03;   // grow ~3% on hover
 const HOVER_EASING = 12;    // hover ease rate (1/s)
 const HOVER_EPSILON = 0.001;
 
-// Peek: render front + previous + next so users see there are more works to spin.
-// Adjacent cards render artwork-face (not edge-on), scaled down + faded.
-const PEEK_SCALE = 0.5;     // adjacent card size vs front
-const PEEK_OPACITY = 0.45;  // adjacent card fade vs front
-const PEEK_NUDGE = 0.5;     // push adjacent slightly outward (scene units)
+// Painting darkening so the white title pill reads on top (T6: "painting darkened").
+const CARD_DIM = 0.78;
 
-// Completed cards
-const COMPLETED_DESATURATE = 0.85;
+// Completed cards: fully greyscale (T6: "completed paintings stay greyscale").
+const COMPLETED_DESATURATE = 1.0;
 
-// --- Card size: artwork takes MOST OF THE SCREEN -----------------------------
-// Artwork aspect (all carousel images 1030x718). Card aspect MATCHES image
-// aspect + no letterbox + no shrink. Card is large; scene scales with viewport.
-const CARD_ASPECT = 1030 / 718;
-const CARD_WIDTH = 9.0;                         // large: artwork dominates screen
-const CARD_HEIGHT = CARD_WIDTH / CARD_ASPECT;   // ~6.27
-const MAX_TEXTURE_PX = 1600;                    // cap raster for perf
+// --- Layout, measured from figma/CarouselScreen.png at 1920x1080 -----------------
+// The camera is a perspective camera at z = 12 with a 55° vertical FOV. Cards sit at
+// z = 0, so the visible height on the card plane is VISIBLE_HEIGHT world units and
+// everything scales with the window height (the same proportions at 1366x768).
+const CAMERA_FOV = 55;
+const CAMERA_Z = 12;
+const VISIBLE_HEIGHT = 2 * CAMERA_Z * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
+const PX_TO_WORLD = VISIBLE_HEIGHT / 1080;
 
-// --- Liquid-glass metadata overlay (title / author / date) -------------------
-const GLASS_FONT = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
-const GLASS_PANEL = {
-  pad: 0.035,        // fraction of card width
-  heightFrac: 0.16,  // panel height fraction of card height (smaller footprint)
-  radiusFrac: 0.16,  // corner radius fraction of panel height
-  tintTop: 'rgba(255,255,255,0.10)',
-  tintBottom: 'rgba(15,18,24,0.22)',
-  glossTop: 'rgba(255,255,255,0.22)',
-  glossMid: 'rgba(255,255,255,0.05)',
-  border: 'rgba(255,255,255,0.45)',
-  blurFrac: 0.012,
-};
+const CARD_WIDTH = 1010 * PX_TO_WORLD;   // front card 1010 x 717 px
+const CARD_HEIGHT = 717 * PX_TO_WORLD;
+const FRONT_CENTER_Y = 60.5 * PX_TO_WORLD; // front card centre sits 60.5 px above screen middle (y ≈ 479.5)
+const CARD_SPACING = 788 * PX_TO_WORLD;    // card height 717 + gap 71; neighbour top at y ≈ 909
 
-function roundRect(ctx, x, y, w, h, r) {
-  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
-  ctx.beginPath();
-  ctx.moveTo(x + rr, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rr);
-  ctx.arcTo(x + w, y + h, x, y + h, rr);
-  ctx.arcTo(x, y + h, x, y, rr);
-  ctx.arcTo(x, y, x + w, y, rr);
-  ctx.closePath();
-}
+// Only the front card and its neighbours are shown (the opposite card is hidden).
+const VISIBLE_DISTANCE = 1.6;   // in card steps
 
-function wrapLines(ctx, text, maxWidth, maxLines) {
-  const words = String(text || '').split(/\s+/).filter(Boolean);
-  let line = '';
-  let lines = [];
-  for (const word of words) {
-    const test = line ? line + ' ' + word : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  if (maxLines && lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
-    lines[maxLines - 1] = lines[maxLines - 1].replace(/\s*\S*$/, '') + '…';
-  }
-  return lines;
-}
+const MAX_TEXTURE_PX = 1600;    // cap raster for perf
 
-/**
- * Composite full-size artwork + liquid-glass panel + title/author/date into a
- * CanvasTexture. Apple-style "liquid glass": translucent, backdrop-blurred,
- * glossy, highlighted rounded border.
- */
-function makeCardTexture(image, meta = {}) {
+function makeCardTexture(image) {
   const imgW = image.naturalWidth || image.width || 1030;
   const imgH = image.naturalHeight || image.height || 718;
   const scale = Math.min(1, MAX_TEXTURE_PX / Math.max(imgW, imgH));
@@ -108,76 +61,7 @@ function makeCardTexture(image, meta = {}) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-
-  // Full-size artwork
   ctx.drawImage(image, 0, 0, W, H);
-
-  // Liquid-glass panel (bottom)
-  const pad = Math.round(W * GLASS_PANEL.pad);
-  const panelW = W - pad * 2;
-  const panelH = Math.round(H * GLASS_PANEL.heightFrac);
-  const px = pad;
-  const py = H - panelH - pad;
-  const radius = Math.round(panelH * GLASS_PANEL.radiusFrac);
-
-  // Backdrop blur: blur the artwork region under the panel, then tint
-  ctx.save();
-  roundRect(ctx, px, py, panelW, panelH, radius);
-  ctx.clip();
-  ctx.filter = 'blur(' + Math.max(2, Math.round(W * GLASS_PANEL.blurFrac)) + 'px)';
-  ctx.drawImage(canvas, px, py, panelW, panelH, px, py, panelW, panelH);
-  ctx.filter = 'none';
-  ctx.fillStyle = GLASS_PANEL.tintTop; ctx.fillRect(px, py, panelW, panelH);
-  ctx.fillStyle = GLASS_PANEL.tintBottom; ctx.fillRect(px, py, panelW, panelH);
-  const gloss = ctx.createLinearGradient(0, py, 0, py + panelH);
-  gloss.addColorStop(0, GLASS_PANEL.glossTop);
-  gloss.addColorStop(0.5, GLASS_PANEL.glossMid);
-  gloss.addColorStop(1, 'rgba(255,255,255,0.0)');
-  ctx.fillStyle = gloss; ctx.fillRect(px, py, panelW, panelH);
-  ctx.restore();
-
-  // Highlighted rounded border
-  roundRect(ctx, px + 1, py + 1, panelW - 2, panelH - 2, radius);
-  ctx.lineWidth = Math.max(1.5, W * 0.0018);
-  ctx.strokeStyle = GLASS_PANEL.border;
-  ctx.stroke();
-
-  // Title / author / date — CENTERED inside glass, compact (small footprint)
-  const innerW = panelW - pad * 2;
-  const cx = px + panelW / 2;                 // horizontal center
-  const titleSize = Math.round(H * 0.042);    // smaller title
-  const metaSize = Math.round(H * 0.030);     // smaller author/year
-  const lineH = Math.round(titleSize * 1.15);
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  // title (wrapped, max 2 lines)
-  ctx.fillStyle = 'rgba(255,255,255,0.98)';
-  ctx.font = '700 ' + titleSize + 'px ' + GLASS_FONT;
-  const titleLines = wrapLines(ctx, meta.title || '', innerW, 2);
-  const titleH = titleLines.length * lineH;
-
-  // secondary line: "author · year" centered
-  const metaLine = [meta.author, meta.year || meta.date].filter(Boolean).join(' · ');
-  const metaH = metaLine ? Math.round(metaSize * 1.4) : 0;
-
-  // vertical centering of the whole text block within the smaller panel
-  let y = py + Math.max(0, (panelH - (titleH + metaH)) / 2);
-
-  for (let i = 0; i < titleLines.length; i++) {
-    ctx.fillText(titleLines[i], cx, y + i * lineH + lineH / 2);
-  }
-  y += titleH;
-
-  if (metaLine) {
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
-    ctx.font = '500 ' + metaSize + 'px ' + GLASS_FONT;
-    ctx.fillText(metaLine, cx, y + metaSize * 0.7);
-  }
-
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -185,25 +69,29 @@ function makeCardTexture(image, meta = {}) {
   return tex;
 }
 
+/** Positive modulo: result is always in [0, n). */
+function mod(x, n) {
+  return ((x % n) + n) % n;
+}
+
 export class Carousel3D {
   constructor(artworkUrls = [], artworks = []) {
     this.artworkUrls = artworkUrls;
     this.artworks = artworks;
     this.group = new THREE.Group();
-    this.group.rotation.order = ROTATION_ORDER;
     this.cards = [];
     this.currentRotation = 0;
     this.targetRotation = 0;
     this._velocity = 0;
-    this.radius = ROLODEX_RADIUS;
     this.cardWidth = CARD_WIDTH;
     this.cardHeight = CARD_HEIGHT;
     this._raycaster = new THREE.Raycaster();
     this._pointer = new THREE.Vector2();
-    this._rotationAxis = ROTATION_AXIS.clone();
     this.sceneLights = [];
     this._scene = null;
     this._clickCallbacks = [];
+    this._overlayListeners = [];
+    this._overlayState = null;
     // hover polish
     this._hoveredIndex = -1;
     this._hoverAmounts = [];
@@ -262,7 +150,6 @@ export class Carousel3D {
   _createCards() {
     const count = CARD_COUNT;
     const imageLoader = new THREE.ImageLoader();
-    const angleStep = (2 * Math.PI) / count;
 
     const cw = this.cardWidth;
     const ch = this.cardHeight;
@@ -279,9 +166,10 @@ export class Carousel3D {
       uniform sampler2D uTexture;
       uniform vec2 uRepeat;
       uniform vec2 uOffset;
-      uniform float uBorderRadius;   // rounded corners only; NO color-cycling border
+      uniform float uBorderRadius;   // small rounded corners; no border stroke
       uniform float uDesaturate;
-      uniform float uOpacity;        // front=1, peek adjacent=PEEK_OPACITY
+      uniform float uDim;            // painting darkening (CARD_DIM)
+      uniform float uOpacity;
 
       varying vec2 vUv;
 
@@ -296,26 +184,19 @@ export class Carousel3D {
 
         vec4 col = texture2D(uTexture, clamp(mappedUv, 0.0, 1.0));
         float gray = dot(col.rgb, vec3(0.299, 0.587, 0.114));
-        col.rgb = mix(col.rgb, vec3(gray), uDesaturate);
+        col.rgb = mix(col.rgb, vec3(gray), uDesaturate) * uDim;
         gl_FragColor = vec4(col.rgb, col.a * uOpacity);
       }
     `;
 
-    const r = this.radius;
-
     for (let i = 0; i < count; i++) {
-      const angle = i * angleStep;
-
-      const x = 0;
-      const y = r * Math.sin(angle);
-      const z = r * Math.cos(angle);
-
       const uniforms = {
         uTexture: { value: null },
         uRepeat: { value: new THREE.Vector2(1, 1) },
         uOffset: { value: new THREE.Vector2(0, 0) },
-        uBorderRadius: { value: 0.06 },
+        uBorderRadius: { value: 0.02 },
         uDesaturate: { value: 0.0 },
+        uDim: { value: CARD_DIM },
         uOpacity: { value: 1.0 },
       };
 
@@ -328,13 +209,10 @@ export class Carousel3D {
       });
 
       const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), material);
-      card.position.set(x, y, z);
-      card.rotation.order = ROTATION_ORDER;
-      card.rotation.x = -angle;
+      card.position.set(0, 0, 0);
       card.userData = {
-        index: i,
-        baseAngle: angle,
-        baseRadius: r,
+        index: i,                       // artwork slot (clicks, completion and storage use this)
+        displayPos: DISPLAY_ORDER.indexOf(i),
         desaturateUniform: uniforms.uDesaturate,
         opacityUniform: uniforms.uOpacity,
         isFront: false,
@@ -347,9 +225,8 @@ export class Carousel3D {
 
       // Artwork images from src/img (NOT src/img/OldImages).
       if (this.artworkUrls[i]) {
-        const meta = this.artworks[i] || {};
         imageLoader.load(this.artworkUrls[i], (image) => {
-          uniforms.uTexture.value = makeCardTexture(image, meta);
+          uniforms.uTexture.value = makeCardTexture(image);
           uniforms.uRepeat.value.set(1, 1);
           uniforms.uOffset.value.set(0, 0);
         });
@@ -389,18 +266,20 @@ export class Carousel3D {
     return Math.abs(this.targetRotation - this.currentRotation) < epsilon;
   }
 
-  /** Index of the card currently closest to front-center. */
+  /** Artwork slot (original index) of the card currently in front. */
   getFrontCardIndex() {
     const count = this.cards.length;
     if (count === 0) return -1;
-    const rotRad = THREE.MathUtils.degToRad(this.currentRotation);
-    let frontIdx = 0;
-    let bestFront = -Infinity;
-    for (let i = 0; i < count; i++) {
-      const frontness = Math.cos(this.cards[i].userData.baseAngle + rotRad);
-      if (frontness > bestFront) { bestFront = frontness; frontIdx = i; }
-    }
-    return frontIdx;
+    const t = this.currentRotation / this.getCardStep();
+    return DISPLAY_ORDER[mod(Math.round(t), count)];
+  }
+
+  /**
+   * Listen for front-card changes and motion. `fn({ slot, moving })` fires when either
+   * changes. Used by MenuCarousel for the title pill and the open button (HTML overlay).
+   */
+  addOverlayListener(fn) {
+    this._overlayListeners.push(fn);
   }
 
   update(delta, elapsed) {
@@ -421,41 +300,29 @@ export class Carousel3D {
       }
     }
 
-    const rotRad = THREE.MathUtils.degToRad(this.currentRotation);
-
-    // --- render front + peek adjacents; no full pile-up ---------------------
-    // (large artwork + rolodex reel would otherwise pile cards on top; adjacent
-    // are smaller/faded slivers). Rolodex vertical spin unchanged; scroll reveals next.
+    // Position of the reel in card steps. 0 = display slot 0 is in front.
     const count = this.cards.length;
-    let frontIdx = 0;
-    let bestFront = -Infinity;
-    for (let i = 0; i < count; i++) {
-      const frontness = Math.cos(this.cards[i].userData.baseAngle + rotRad); // z toward viewer
-      if (frontness > bestFront) { bestFront = frontness; frontIdx = i; }
-    }
+    const t = this.currentRotation / this.getCardStep();
+    const frontPos = mod(Math.round(t), count);
+    const frontSlot = DISPLAY_ORDER[frontPos];
 
     for (let i = 0; i < count; i++) {
       const card = this.cards[i];
       const data = card.userData;
 
-      const a = data.baseAngle + rotRad;
+      // Signed distance from the front, in card steps, wrapped to [-count/2, count/2).
+      // Positive = below the front card (scrolling down brings it up).
+      const d = mod(data.displayPos - t + count / 2, count) - count / 2;
 
-      // canonical angle mod 2π so nothing accumulates (no tiny drift over time)
-      const aMod = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const isFront = data.index === frontSlot;
+      const visible = Math.abs(d) < VISIBLE_DISTANCE;
+      card.visible = visible;
+      data.isFront = isFront;
 
-      card.position.x = 0;
-      card.position.y = data.baseRadius * Math.sin(aMod);
-      card.position.z = data.baseRadius * Math.cos(aMod);
-
-      // --- peek: render front + previous + next -------------------------------
-      // front-most card full-size; adjacent rendered smaller + faded + flat
-      // (artwork face, not edge-on) so users see there's more to spin. No overlap.
-      const isFront = (i === frontIdx);
-      const isPeekPrev = (((frontIdx + count - 1) % count) === i);
-      const isPeekNext = (((frontIdx + 1) % count) === i);
-      const isPeek = isPeekPrev || isPeekNext;
-      card.userData.isFront = isFront;
-      card.visible = isFront || isPeek;
+      // Vertical strip: neighbours sit one card-spacing above/below the front card, so
+      // neighbours are full size and their top/bottom edges peek into the screen.
+      card.position.set(0, FRONT_CENTER_Y - d * CARD_SPACING, isFront ? 0.05 : 0);
+      card.rotation.set(0, 0, 0);
 
       // hover polish: ease hovered card up slightly (front-most only)
       const hoverTarget = (i === this._hoveredIndex && isFront) ? 1 : 0;
@@ -468,26 +335,15 @@ export class Carousel3D {
       }
       this._hoverAmounts[i] = hoverAmount;
 
-      card.rotation.order = ROTATION_ORDER;
-      card.rotation.y = 0;
-      card.rotation.z = 0;
+      card.scale.setScalar(isFront ? 1 + HOVER_SCALE * hoverAmount : 1);
+      if (data.opacityUniform) data.opacityUniform.value = 1.0;
+    }
 
-      if (isFront) {
-        card.scale.setScalar(1 + HOVER_SCALE * hoverAmount);
-        // canonical orientation mod 2π (visually identical, no accumulation)
-        card.rotation.x = -aMod;
-        if (card.userData.opacityUniform) card.userData.opacityUniform.value = 1.0;
-      } else if (isPeek) {
-        card.scale.setScalar(PEEK_SCALE);
-        // artwork face toward viewer (not edge-on); nudged outward; faded
-        card.rotation.x = 0;
-        card.position.y += (isPeekNext ? +1 : -1) * PEEK_NUDGE;
-        if (card.userData.opacityUniform) card.userData.opacityUniform.value = PEEK_OPACITY;
-      } else {
-        card.scale.setScalar(1);
-        card.rotation.x = -aMod;
-        if (card.userData.opacityUniform) card.userData.opacityUniform.value = 1.0;
-      }
+    const moving = !this.isSettled();
+    const state = this._overlayState;
+    if (!state || state.slot !== frontSlot || state.moving !== moving) {
+      this._overlayState = { slot: frontSlot, moving };
+      for (const fn of this._overlayListeners) fn({ slot: frontSlot, moving });
     }
   }
 
@@ -510,7 +366,7 @@ export class Carousel3D {
 
     this._raycaster.setFromCamera(this._pointer, camera);
 
-    // raycast front card only (peek adjacents are visual cue, not click targets)
+    // raycast front card only (neighbours are visual cue, not click targets)
     const meshes = this.cards.filter(c => c.userData.isFront);
     const intersects = this._raycaster.intersectObjects(meshes);
 
@@ -528,7 +384,7 @@ export class Carousel3D {
     this._pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     this._pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     this._raycaster.setFromCamera(this._pointer, camera);
-    // hover raycast front card only; peek adjacents don't trigger hover
+    // hover raycast front card only; neighbours don't trigger hover
     const meshes = this.cards.filter(c => c.userData.isFront);
     const intersects = this._raycaster.intersectObjects(meshes);
     const index = intersects.length > 0 ? intersects[0].object.userData.index : -1;
@@ -559,6 +415,7 @@ export class Carousel3D {
     this.cards = [];
     this.sceneLights = [];
     this._clickCallbacks = [];
+    this._overlayListeners = [];
     this._scene = null;
     // release hover + reduced-motion listener
     if (this._mql && typeof this._mql.removeEventListener === 'function') {
