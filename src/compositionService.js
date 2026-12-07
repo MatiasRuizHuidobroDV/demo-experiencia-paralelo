@@ -20,6 +20,7 @@
 import { clamp, average, hexToHsl, adjustHsl } from './utils.js';
 import { createLogoMotifs } from './logoService.js';
 import { createOriginToken } from './provenanceService.js';
+import { MIN_PAUSE_DISTANCE, PAUSE_THRESHOLD_MS } from './constants.js';
 
 export const BRAND_HEX = ['#00adc8', '#f49dd3', '#185d1a', '#f4c153', '#4773fc', '#e7503b'];
 export const BRAND_NAMES = ['turquesa', 'rosa', 'verde', 'amarillo', 'azul', 'rojo'];
@@ -81,8 +82,8 @@ export function generateComposition(captureData, features, profile, rng, palette
   const planes = createPlanes(profile, rng, width, height, minSide, palette, placed, letters);
   const lines = createLines(path, turns, mouse, profile, rng, width, height, minSide);
   const arcs = createArcs(circles, mouse, profile, rng, minSide);
-  const gesture = createGesture(path, mouse, profile, palette, rng, letters);
-  const halos = createHalos(mouse, rng, width, height, minSide, palette);
+  const gesture = createGesture(path, mouse, profile, palette, rng, letters, minSide);
+  const halos = createHalos(detectPauses(mouseEvents), rng, width, height, minSide, palette);
   const zigzags = createZigzags(keyboard, profile, rng, width, height, minSide);
   const details = createDetails(letters, profile, rng, width, height, minSide, palette);
 
@@ -148,6 +149,30 @@ function simplifyPath(events, maxPoints) {
   if (out[out.length - 1].x !== last.x || out[out.length - 1].y !== last.y) out.push({ x: last.x, y: last.y });
   // drop near-duplicates
   return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.y - out[i - 1].y) > 2);
+}
+
+/** Ramer–Douglas–Peucker line simplification. */
+function simplifyRdp(points, epsilon) {
+  if (points.length < 3) return points;
+  const a = points[0];
+  const b = points[points.length - 1];
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  let maxDist = 0;
+  let index = 0;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const p = points[i];
+    const dist = len > 1
+      ? Math.abs((b.y - a.y) * p.x - (b.x - a.x) * p.y + b.x * a.y - b.y * a.x) / len
+      : Math.hypot(p.x - a.x, p.y - a.y);
+    if (dist > maxDist) {
+      maxDist = dist;
+      index = i;
+    }
+  }
+  if (maxDist <= epsilon) return [a, b];
+  const left = simplifyRdp(points.slice(0, index + 1), epsilon);
+  const right = simplifyRdp(points.slice(index), epsilon);
+  return [...left.slice(0, -1), ...right];
 }
 
 /** Points where the path turns sharply; each carries the outgoing direction. */
@@ -366,7 +391,7 @@ function createArcs(circles, mouse, profile, rng, minSide) {
   return arcs;
 }
 
-function createGesture(path, mouse, profile, palette, rng, letters) {
+function createGesture(path, mouse, profile, palette, rng, letters, minSide) {
   if (path.length < 4) return null;
   const xs = path.map((p) => p.x);
   const ys = path.map((p) => p.y);
@@ -374,19 +399,47 @@ function createGesture(path, mouse, profile, palette, rng, letters) {
   if (spread < 2500) return null;
   const speed = clamp(average(mouse.speedSamples || [0]) / 0.8, 0, 1);
   const colorIndex = letters[0] ? (letters[0].colorIndex + 2) % 6 : Math.floor(rng() * 6);
+  // A long wander would read as a scribble: keep only the path's main sweeps.
+  let points = simplifyRdp(path, Math.max(12, minSide * 0.05));
+  if (points.length > 14) {
+    const step = (points.length - 1) / 13;
+    points = Array.from({ length: 14 }, (_, i) => points[Math.round(i * step)]);
+  }
+  if (points.length < 3) points = path;
   return {
-    points: path,
+    points,
     width: 2.5 + speed * 5 + profile.energy * 2,
     color: palette.ink,
     band: palette.palette[colorIndex],
-    bandWidth: 6 + speed * 10,
+    bandWidth: 5 + speed * 7,
     bandOffset: 6 + rng() * 6,
     source: 'mouse'
   };
 }
 
-function createHalos(mouse, rng, width, height, minSide, palette) {
-  const pauses = [...(mouse.pauses || [])].sort((a, b) => b.duration - a.duration).slice(0, 5);
+/**
+ * Cursor rests, on the full (not down-sampled) event stream: a gap of ≥ 300 ms with < 5 px
+ * of movement. Nearby rests merge. Shared with the flashback so both show the same pauses.
+ */
+export function detectPauses(events) {
+  const pauses = [];
+  for (let i = 1; i < (events || []).length; i += 1) {
+    const prev = events[i - 1];
+    const cur = events[i];
+    const dt = cur.timestamp - prev.timestamp;
+    if (dt < PAUSE_THRESHOLD_MS || Math.hypot(cur.x - prev.x, cur.y - prev.y) >= MIN_PAUSE_DISTANCE) continue;
+    const last = pauses[pauses.length - 1];
+    if (last && Math.hypot(last.x - prev.x, last.y - prev.y) < 20) {
+      last.duration += dt;
+    } else {
+      pauses.push({ x: prev.x, y: prev.y, duration: dt, timestamp: cur.timestamp });
+    }
+  }
+  return pauses;
+}
+
+function createHalos(allPauses, rng, width, height, minSide, palette) {
+  const pauses = [...allPauses].sort((a, b) => b.duration - a.duration || a.timestamp - b.timestamp).slice(0, 5);
   return pauses.map((pause) => {
     const colorIndex = Math.floor(rng() * 6);
     return {

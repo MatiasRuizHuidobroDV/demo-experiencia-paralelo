@@ -9,14 +9,12 @@
 // playFlashback(...) → Promise<{ skipped: boolean }>. Skippable with the button, Esc, Enter or Space.
 import { clamp } from './utils.js';
 import { drawLayer } from './renderService.js';
-import { letterColorIndex, BRAND_HEX } from './compositionService.js';
+import { letterColorIndex, detectPauses, BRAND_HEX } from './compositionService.js';
 
 const BG = '#0f1218';
 const TEAL = '#00adc8';
 const RED = '#e7503b';
 const QWERTY_ROWS = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
-const PAUSE_MS = 300;
-const PAUSE_DIST = 5;
 const BURST_MS = 180;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -94,11 +92,14 @@ export function playFlashback({ overlay, data, sources, features, profile, compo
 
   // ---- chapter 1: mouse -------------------------------------------------
   function compFit() {
-    const s = Math.min((vw * 0.9) / composition.width, (vh * 0.74) / composition.height);
+    // keep clear of the title above and the caption + stats below
+    const top = Math.max(vh * 0.17, 110);
+    const bottom = Math.max(vh * 0.2, 130);
+    const s = Math.min((vw * 0.9) / composition.width, (vh - top - bottom) / composition.height);
     return {
       s,
       ox: (vw - composition.width * s) / 2,
-      oy: (vh - composition.height * s) / 2 + vh * 0.05
+      oy: top + (vh - top - bottom - composition.height * s) / 2
     };
   }
 
@@ -558,18 +559,10 @@ function prepareMouse(events) {
   if (!events || events.length < 4) return null;
   const points = events;
   const cumulative = [0];
-  const pauses = [];
   for (let i = 1; i < points.length; i += 1) {
-    const d = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-    cumulative.push(cumulative[i - 1] + d);
-    const dt = points[i].timestamp - points[i - 1].timestamp;
-    if (dt >= PAUSE_MS && d < PAUSE_DIST) {
-      const last = pauses[pauses.length - 1];
-      if (!last || Math.hypot(last.x - points[i].x, last.y - points[i].y) > 20) {
-        pauses.push({ x: points[i].x, y: points[i].y, timestamp: points[i].timestamp });
-      }
-    }
+    cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
   }
+  const pauses = detectPauses(points);
   const start = points[0].timestamp;
   return { points, cumulative, pauses, start, duration: Math.max(1, points[points.length - 1].timestamp - start) };
 }
