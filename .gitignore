@@ -15,4 +15,6 @@ dist/
 
 # Environment secrets
 .env
-.env.*
+
+.claude/
+.specs/

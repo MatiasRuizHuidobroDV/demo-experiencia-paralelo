@@ -57,22 +57,25 @@ function saveExperienciaData() {
   try {
     localStorage.setItem(DATA_KEY, JSON.stringify(data));
     localStorage.setItem(COMPLETE_KEY, 'true');
-
-    const allDone = Array.from({ length: EXPERIENCIA_COUNT }, (_, i) => i)
-      .every((i) => localStorage.getItem(`experiencia_${i}_complete`) === 'true');
-
-    if (allDone) {
-      window.location.href = OBRA_COMPLETA_PAGE;
-    }
   } catch (error) {
     console.warn('Error saving experience data:', error);
   }
 }
 
+function areAllExperienciasComplete() {
+  try {
+    return Array.from({ length: EXPERIENCIA_COUNT }, (_, i) => i)
+      .every((i) => localStorage.getItem(`experiencia_${i}_complete`) === 'true');
+  } catch {
+    return false;
+  }
+}
+
+// The only way to complete the station: choosing a button.
 function handleComplete() {
   saveAudioState();
   saveExperienciaData();
-  window.location.href = NEXT_PAGE;
+  window.location.href = areAllExperienciasComplete() ? OBRA_COMPLETA_PAGE : NEXT_PAGE;
 }
 
 // ---- canvas --------------------------------------------------------------
@@ -125,16 +128,12 @@ document.addEventListener('mouseleave', () => {
   mouseVel.y = 0;
 });
 
-window.addEventListener('beforeunload', () => {
-  saveAudioState();
-  saveExperienciaData();
-});
+// Leaving or hiding the page keeps the soundtrack position only; it must not
+// mark the station as complete.
+window.addEventListener('beforeunload', saveAudioState);
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    saveAudioState();
-    saveExperienciaData();
-  }
+  if (document.hidden) saveAudioState();
 });
 
 // ---- film grain ----------------------------------------------------------

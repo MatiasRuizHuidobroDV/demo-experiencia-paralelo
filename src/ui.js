@@ -27,8 +27,9 @@ function fitCanvasToViewport() {
   const w = Math.max(320, Math.floor(window.innerWidth));
   const h = Math.max(240, Math.floor(window.innerHeight));
 
-  canvas.style.width = `${w}px`;
-  canvas.style.height = `${h}px`;
+  // CSS sizes the canvas to its wrapper; give the wrapper the artwork's aspect
+  // ratio so the whole piece is shown, scaled down without cropping or stretching
+  if (canvas.parentElement) canvas.parentElement.style.aspectRatio = `${w} / ${h}`;
   canvas.width = Math.floor(w * dpr);
   canvas.height = Math.floor(h * dpr);
 
