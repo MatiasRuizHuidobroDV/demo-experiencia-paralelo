@@ -34,11 +34,23 @@
           <div class="controls my-4">
             <button id="downloadPng" class="secondary" type="button">Descargar PNG</button>
             <button id="downloadSvg" class="secondary" type="button">Descargar SVG</button>
+            <button id="replayFlashback" class="secondary" type="button">Ver de nuevo cómo se creó</button>
             <button id="restartButton" class="ghost" type="button">Volver al inicio</button>
           </div>
         </section>
       </main>
     </div>
+
+    <section id="flashback-overlay" class="flashback-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="flashbackTitle">
+      <canvas class="flashback-canvas" aria-hidden="true"></canvas>
+      <header class="flashback-header">
+        <span class="flashback-chapter"></span>
+        <h2 id="flashbackTitle" class="flashback-title"></h2>
+      </header>
+      <p class="flashback-caption" aria-live="polite"></p>
+      <div class="flashback-stats"></div>
+      <button class="flashback-skip ghost" type="button">Saltar ›</button>
+    </section>
 
     <script type="module" src="/src/obraCompleta.js"></script>
   </body>

@@ -90,13 +90,18 @@ export class CaptureService {
   }
 
   classifyKey(key) {
-    const modifiers = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'];
-    const navigation = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Insert', 'Delete'];
-    const controls = ['Enter', 'Escape', 'Backspace', 'ContextMenu'];
-
-    if (modifiers.includes(key)) return 'modifier';
-    if (navigation.includes(key)) return 'navigation';
-    if (controls.includes(key)) return 'control';
-    return 'character';
+    return classifyKey(key);
   }
+}
+
+const MODIFIER_KEYS = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'];
+const NAVIGATION_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Insert', 'Delete'];
+const CONTROL_KEYS = ['Enter', 'Escape', 'Backspace', 'ContextMenu'];
+
+/** Key class from a raw `KeyboardEvent.key` (case-sensitive, e.g. 'Backspace'). */
+export function classifyKey(key) {
+  if (MODIFIER_KEYS.includes(key)) return 'modifier';
+  if (NAVIGATION_KEYS.includes(key)) return 'navigation';
+  if (CONTROL_KEYS.includes(key)) return 'control';
+  return 'character';
 }

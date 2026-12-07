@@ -1,11 +1,14 @@
-// Obra Completa — merge all station data into one combined artwork.
+// Obra Completa — merge all station data into one combined artwork, preceded by a
+// "flashback" that replays how the visitor's input became the painting.
 // Reuses the same deterministic engine as the main kiosk app.
 import { fitCanvasToViewportExport, getLogicalSize } from './ui.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
-import { EXPERIENCE_SLOTS } from './experiences.js';
+import { classifyKey } from './captureService.js';
+import { playFlashback, hideFlashback } from './flashback.js';
+import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import {
   clearExperienciaData,
   clearAllTransmediaData,
@@ -18,22 +21,23 @@ const OUTPUT_HEIGHT = 1080;
 const FILE_NAME_BASE = 'obra-completa-paralelo';
 const HOME_PAGE = 'index.html';
 const CAROUSEL_PAGE = 'index.html?carousel=true';
-const KEY_TYPE_DEFAULT = 'character';
 
 const canvas = document.getElementById('artCanvas');
 const ctx = canvas.getContext('2d');
 const processingPanel = document.getElementById('processing-panel');
 const resultPanel = document.getElementById('result-panel');
+const flashbackOverlay = document.getElementById('flashback-overlay');
 const downloadPngBtn = document.getElementById('downloadPng');
 const downloadSvgBtn = document.getElementById('downloadSvg');
+const replayBtn = document.getElementById('replayFlashback');
 const restartBtn = document.getElementById('restartButton');
 const resetFullBtn = document.getElementById('resetFullBtn');
 
 fitCanvasToViewportExport();
 
-let currentComposition = null;
-let currentMetadata = null;
+let current = null; // { data, sources, features, profile, composition, seed }
 let buildAnimationCancel = null;
+let flashbackRunning = false;
 
 // ---- UI ------------------------------------------------------------------
 function showProcessing() {
@@ -62,53 +66,95 @@ function appendRebased(target, events, mapEvent) {
   }
 }
 
-function loadAndMergeExperienceData() {
+/**
+ * Mouse coordinates are saved in each station's own window px; map them through the saved
+ * viewport into this page's composition space so every station lands on the same canvas.
+ */
+function normalizeMouse(events, viewport, width, height) {
+  const vw = (viewport && viewport.width) || window.innerWidth;
+  const vh = (viewport && viewport.height) || window.innerHeight;
+  return (events || []).map((event) => ({
+    x: (event.x / vw) * width,
+    y: (event.y / vh) * height,
+    timestamp: event.timestamp
+  }));
+}
+
+/** Papilla saves raw `event.key` without `keyType`; the kiosk saves lowercased + typed keys. */
+function normalizeKeys(events) {
+  return (events || [])
+    .filter((event) => typeof event.key === 'string')
+    .map((event) => ({
+      key: event.key.toLowerCase(),
+      keyType: event.keyType || classifyKey(event.key),
+      timestamp: event.timestamp
+    }));
+}
+
+function loadAndMergeExperienceData(width, height) {
   const mouseEvents = [];
   const keyEvents = [];
-  let loadedAny = false;
+  const sources = [];
 
   // Ascending slot order (0..3) on purpose: the merged stream, and so the artwork, depends on it.
-  for (const i of EXPERIENCE_SLOTS) {
+  for (const slot of EXPERIENCE_SLOTS) {
     try {
-      const raw = safeStorageGet(experienciaDataKey(i));
+      const raw = safeStorageGet(experienciaDataKey(slot));
       if (!raw) continue;
 
       const data = JSON.parse(raw);
-      loadedAny = true;
+      const source = {
+        slot,
+        experience: getExperienceBySlot(slot),
+        mouseEvents: normalizeMouse(data.mouseEvents, data.viewport, width, height),
+        keyEvents: normalizeKeys(data.keyEvents)
+      };
+      sources.push(source);
 
-      appendRebased(mouseEvents, data.mouseEvents, (event, timestamp) => ({
-        x: event.x,
-        y: event.y,
-        timestamp
-      }));
-
-      appendRebased(keyEvents, data.keyEvents, (event, timestamp) => ({
-        key: event.key,
-        keyType: event.keyType || KEY_TYPE_DEFAULT,
-        timestamp
-      }));
+      appendRebased(mouseEvents, source.mouseEvents, (event, timestamp) => ({ x: event.x, y: event.y, timestamp }));
+      appendRebased(keyEvents, source.keyEvents, (event, timestamp) => ({ ...event, timestamp }));
     } catch (error) {
-      console.warn(`Error loading experience ${i} data:`, error);
+      console.warn(`Error loading experience ${slot} data:`, error);
     }
   }
 
-  return { mouseEvents, keyEvents, loadedAny };
+  return { data: { mouseEvents, keyEvents }, sources, loadedAny: sources.length > 0 };
 }
 
 // ---- art generation ------------------------------------------------------
-function renderArt(data, features, profile, seed, rng) {
+function buildComposition(data, features, profile, rng) {
   const palette = generatePalette(profile);
   const { w, h } = getLogicalSize(); // logical CSS px, not backing-store px
-  const composition = generateComposition(data, features, profile, rng, palette, w, h);
+  return generateComposition(data, features, profile, rng, palette, w, h);
+}
 
-  currentComposition = composition;
-  currentMetadata = { seed, profile };
-
-  renderComposition(ctx, composition);
+function revealArt({ animate }) {
   showResult();
-
   if (buildAnimationCancel) buildAnimationCancel();
-  buildAnimationCancel = animateBuildComposition(ctx, composition, palette);
+  buildAnimationCancel = null;
+  if (animate) {
+    buildAnimationCancel = animateBuildComposition(ctx, current.composition, current.composition.palette);
+  } else {
+    renderComposition(ctx, current.composition);
+  }
+}
+
+async function runFlashback() {
+  if (flashbackRunning || !current || !current.hasData) return;
+  flashbackRunning = true;
+  if (buildAnimationCancel) buildAnimationCancel();
+  const { skipped } = await playFlashback({
+    overlay: flashbackOverlay,
+    data: current.data,
+    sources: current.sources,
+    features: current.features,
+    profile: current.profile,
+    composition: current.composition
+  });
+  // the flashback ends on the full painting; a skip gets the quick build animation instead
+  revealArt({ animate: skipped });
+  await hideFlashback(flashbackOverlay);
+  flashbackRunning = false;
 }
 
 async function generateRandomArt() {
@@ -126,17 +172,18 @@ async function generateRandomArt() {
     exploration: rng()
   };
 
-  const dummyData = { mouseEvents: [], keyEvents: [] };
-  const emptyFeatures = analyzeBehavior({ mouseEvents: [], keyEvents: [] });
-  const features = { mouse: emptyFeatures.mouse, keyboard: emptyFeatures.keyboard };
-
-  renderArt(dummyData, features, profile, seed, rng);
+  const data = { mouseEvents: [], keyEvents: [] };
+  const features = analyzeBehavior(data);
+  current = { data, sources: [], features, profile, seed, hasData: false, composition: buildComposition(data, features, profile, rng) };
+  replayBtn.classList.add('hidden');
+  revealArt({ animate: true });
 }
 
 async function generateCombinedArt() {
   showProcessing();
 
-  const { mouseEvents, keyEvents, loadedAny } = loadAndMergeExperienceData();
+  const { w, h } = getLogicalSize();
+  const { data, sources, loadedAny } = loadAndMergeExperienceData(w, h);
 
   if (!loadedAny) {
     await generateRandomArt();
@@ -144,14 +191,17 @@ async function generateCombinedArt() {
     return;
   }
 
-  const data = { mouseEvents, keyEvents };
   const features = analyzeBehavior(data);
   const profile = computeBehaviorProfile(features);
   const seed = await computeSeed(profile);
   const rng = mulberry32(seed);
+  const composition = buildComposition(data, features, profile, rng);
 
-  renderArt(data, features, profile, seed, rng);
+  // kept in memory, so "Ver de nuevo" still works after storage is cleared
+  current = { data, sources, features, profile, seed, composition, hasData: true };
   clearExperienciaData();
+
+  await runFlashback();
 }
 
 // ---- export --------------------------------------------------------------
@@ -160,13 +210,14 @@ function downloadPng() {
 }
 
 function downloadSvg() {
-  if (!currentComposition || !currentMetadata) return;
-  downloadSVG(currentComposition, currentMetadata, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  if (!current) return;
+  downloadSVG(current.composition, { seed: current.seed, profile: current.profile }, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
 }
 
 // ---- wiring --------------------------------------------------------------
 downloadPngBtn.addEventListener('click', downloadPng);
 downloadSvgBtn.addEventListener('click', downloadSvg);
+replayBtn.addEventListener('click', runFlashback);
 restartBtn.addEventListener('click', () => { window.location.href = CAROUSEL_PAGE; });
 
 if (resetFullBtn) {

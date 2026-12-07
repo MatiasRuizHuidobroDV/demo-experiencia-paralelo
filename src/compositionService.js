@@ -1,498 +1,441 @@
-import { clamp, average, hexToHsl, adjustHsl, addOpacity } from './utils.js';
+// Kandinsky-style composition built from behaviour.
+//
+// Every element is deterministic from `rng` and coloured ONLY with the six Paralelo brand
+// colours (+ ink / cream ground neutrals). Each element records which input produced it
+// (`source`: 'keys' | 'mouse' | 'pause' | 'rhythm' | 'profile'), and `composition.lineage`
+// summarises those links so the flashback can explain the painting.
+//
+// Vocabulary (after Kandinsky's Bauhaus period: "Several Circles", "Composition VIII",
+// "Squares with Concentric Circles"):
+//   fields   — large soft colour washes on a cream ground      ← top letters + exploration
+//   grids    — small checkerboards                              ← typing regularity
+//   circles  — concentric rings, one per most-typed letter      ← key frequency + BPM
+//   planes   — translucent wedges / quads / semicircles         ← energy + impulsiveness
+//   lines    — thin crisp black lines through the cursor turns  ← mouse direction changes
+//   arcs     — black arcs around the big circles                ← mouse curvature
+//   gesture  — one calligraphic line following the cursor path  ← the real mouse path
+//   halos    — discs with a glow where the cursor rested        ← mouse pauses
+//   zigzags  — sharp zigzag marks                               ← typing bursts
+//   details  — dots, small squares, crosses, semicircles        ← remaining letters + exploration
+import { clamp, average, hexToHsl, adjustHsl } from './utils.js';
 import { createLogoMotifs } from './logoService.js';
 import { createOriginToken } from './provenanceService.js';
 
-export function generatePalette(profile) {
-  const brandHex = ['#00adc8', '#f49dd3', '#185d1a', '#f4c153', '#4773fc', '#e7503b'];
-  const palette = brandHex.map(hexToHsl);
-  const detailPalette = [
-    adjustHsl(palette[0], 10, -6),
-    adjustHsl(palette[1], 8, -6),
-    adjustHsl(palette[2], 10, -10),
-    adjustHsl(palette[3], 10, -8),
-    adjustHsl(palette[4], 12, -8),
-    adjustHsl(palette[5], 8, -6)
-  ];
+export const BRAND_HEX = ['#00adc8', '#f49dd3', '#185d1a', '#f4c153', '#4773fc', '#e7503b'];
+export const BRAND_NAMES = ['turquesa', 'rosa', 'verde', 'amarillo', 'azul', 'rojo'];
 
+const INK = 'hsl(240, 8%, 8%)';
+const QWERTY_ROWS = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
+const QWERTY_ROW_Y = [0.2, 0.52, 0.8];
+
+export function generatePalette() {
+  const palette = BRAND_HEX.map(hexToHsl);
   return {
-    background: 'hsl(42, 14%, 96%)',
-    backgroundSoft: 'hsl(42, 18%, 90%)',
+    background: 'hsl(42, 32%, 93%)',
+    backgroundSoft: 'hsl(38, 30%, 86%)',
     palette,
-    detailPalette,
+    detailPalette: palette.map((color) => adjustHsl(color, 6, -10)),
+    names: BRAND_NAMES,
     accent: palette[5],
     main: palette[0],
-    lineAccent: 'hsl(15, 8%, 12%)'
+    ink: INK,
+    lineAccent: INK
   };
 }
 
-export function generateComposition(captureData, features, profile, rng, palette, width, height) {
-  const masterNodes = selectMasterNodes(features.mouse, features.keyboard, rng, width, height);
-  const families = clusterMasterNodes(masterNodes, rng);
-  const shapes = [];
-
-  const shapeGenerators = [
-    ...Array.from({ length: 3 }, () => 'dominant'),
-    ...Array.from({ length: 6 }, () => 'secondary'),
-    ...Array.from({ length: 10 }, () => 'detail')
-  ];
-
-  const totalScreenArea = width * height;
-  const maxShapeArea = totalScreenArea * 0.55;
-
-  if (families.length) {
-    shapeGenerators.forEach((layerType) => {
-      const family = selectWeightedFamily(families, rng);
-      const shape = createShape(layerType, family, features, profile, rng, width, height, palette, shapes);
-      if (shape) shapes.push(shape);
-    });
-  }
-
-  const initialArea = shapes.reduce((sum, shape) => sum + Math.PI * Math.pow(shape.size * 0.5, 2), 0);
-  const overallScale = initialArea > maxShapeArea ? Math.sqrt(maxShapeArea / initialArea) : 1;
-  if (overallScale < 1) {
-    shapes.forEach((shape) => {
-      shape.size *= overallScale;
-      shape.radius *= overallScale;
-    });
-  }
-
-  return {
-    width,
-    height,
-    palette,
-    shapes,
-    structureLines: createStructureLines(profile, rng, width, height, palette),
-    brushStrokes: createBrushStrokes(profile, rng, width, height, palette, captureData.mouseEvents, features.mouse),
-    textures: createTextureMarks(features, profile, rng, width, height, palette),
-    logoMotifs: createLogoMotifs(profile, rng, width, height),
-    interactionTrail: createInteractionTrail(captureData.mouseEvents, features.mouse, palette, width, height),
-    originMarker: createOriginToken(`${width}x${height}:${profile.energy}:${profile.impulsiveness}`),
-    profile
-  };
+/** Brand colour index for a letter: stable, so the same letter always paints the same colour. */
+export function letterColorIndex(letter) {
+  const code = (letter || 'a').codePointAt(0) || 0;
+  return code % BRAND_HEX.length;
 }
 
-function selectMasterNodes(mouse, keyboard, rng, width, height) {
-  const keys = keyboard && keyboard.keyUsage ? Object.entries(keyboard.keyUsage) : [];
-  const totalKeyCount = keys.reduce((sum, [, count]) => sum + count, 0) || 1;
-  const totalScreenArea = width * height;
-  const maxShapeArea = totalScreenArea * 0.65;
-
-  if (!keys.length) {
-    return [];
-  }
-
-  const anchors = [];
-  const sortedKeys = keys.sort((a, b) => b[1] - a[1]).slice(0, 6);
-  sortedKeys.forEach(([key, count]) => {
-    const share = count / totalKeyCount;
-    const position = mapKeyToPosition(key, width, height);
-    anchors.push({
-      x: position.x,
-      y: position.y,
-      importance: 0.9 + share * 2.2,
-      radius: 80 + share * 180,
-      weight: share,
-      targetArea: share * maxShapeArea
-    });
-  });
-
-  anchors.sort((a, b) => b.importance - a.importance);
-  const pickCount = Math.min(3, Math.max(1, Math.ceil(anchors.length * 0.35)));
-  const topAnchors = anchors.slice(0, pickCount);
-  const totalWeight = topAnchors.reduce((sum, anchor) => sum + (anchor.weight || 0.1), 0) || 1;
-
-  return topAnchors.map((anchor) => ({
-    x: anchor.x,
-    y: anchor.y,
-    importance: clamp(anchor.importance, 0.5, 4),
-    radius: anchor.radius,
-    weight: (anchor.weight || 0.1) / totalWeight,
-    targetArea: anchor.targetArea || maxShapeArea * 0.2
-  }));
-}
-
-function mapKeyToPosition(key, width, height) {
-  const layouts = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
-  for (let rowIndex = 0; rowIndex < layouts.length; rowIndex += 1) {
-    const row = layouts[rowIndex];
+/** QWERTY position of a key, in composition space. Unknown keys map to the centre. */
+export function mapKeyToPosition(key, width, height) {
+  for (let rowIndex = 0; rowIndex < QWERTY_ROWS.length; rowIndex += 1) {
+    const row = QWERTY_ROWS[rowIndex];
     const columnIndex = row.indexOf(key);
     if (columnIndex !== -1) {
       return {
         x: width * ((columnIndex + 1) / (row.length + 1)),
-        y: [0.18, 0.52, 0.82][rowIndex] * height
+        y: QWERTY_ROW_Y[rowIndex] * height
       };
     }
   }
   return { x: width * 0.5, y: height * 0.52 };
 }
 
-function createInteractionTrail(mouseEvents, mouseFeatures, palette, width, height) {
-  const sample = mouseEvents.length > 120 ? mouseEvents.filter((_, index) => index % Math.ceil(mouseEvents.length / 120) === 0) : mouseEvents;
-  const points = sample.map((event) => ({ x: event.x, y: event.y }));
-  if (!points || points.length < 3) return null;
-  const motionIntensity = clamp(mouseFeatures.pathLength / 9000, 0, 1);
-  const pulsePoints = mouseFeatures.pauses.slice(0, 4).map((pause) => ({
-    x: clamp(pause.x / window.innerWidth, 0, 1) * width,
-    y: clamp(pause.y / window.innerHeight, 0, 1) * height,
-    radius: clamp(16 + pause.duration * 0.05, 16, 48)
-  }));
+export function generateComposition(captureData, features, profile, rng, palette, width, height) {
+  const minSide = Math.min(width, height);
+  const mouseEvents = (captureData && captureData.mouseEvents) || [];
+  const mouse = features.mouse;
+  const keyboard = features.keyboard;
 
-  // desaturate main color and make it subtle/watery
-  const desat = adjustHsl(palette.main, 6, -48);
+  const letters = rankLetters(keyboard, width, height, palette);
+  const path = simplifyPath(mouseEvents, 48);
+  const turns = findTurns(path, 0.9);
+  const placed = []; // {x, y, r} for loose collision avoidance
+
+  const circles = createConcentricCircles(letters, keyboard, profile, rng, width, height, minSide, palette, placed);
+  const fields = createColorFields(letters, profile, rng, width, height, minSide, palette);
+  const grids = createGrids(keyboard, profile, rng, width, height, minSide, palette, placed);
+  const planes = createPlanes(profile, rng, width, height, minSide, palette, placed, letters);
+  const lines = createLines(path, turns, mouse, profile, rng, width, height, minSide);
+  const arcs = createArcs(circles, mouse, profile, rng, minSide);
+  const gesture = createGesture(path, mouse, profile, palette, rng, letters);
+  const halos = createHalos(mouse, rng, width, height, minSide, palette);
+  const zigzags = createZigzags(keyboard, profile, rng, width, height, minSide);
+  const details = createDetails(letters, profile, rng, width, height, minSide, palette);
+
+  const logoMotifs = createLogoMotifs(profile, rng, width, height)
+    .slice(0, 2)
+    .map((motif) => ({ ...motif, opacity: motif.opacity * 0.35, stroke: null, scale: motif.scale * 0.6 }));
+
   return {
-    points,
-    color: desat,
-    width: 1 + motionIntensity * 3,
-    opacity: 0.08 + motionIntensity * 0.12,
-    pulsePoints
-  };
-}
-
-function clusterMasterNodes(nodes, rng) {
-  if (!nodes.length) {
-    return [];
-  }
-
-  const clusters = [];
-  const visited = Array.from({ length: nodes.length }, () => false);
-  const eps = 180;
-
-  for (let i = 0; i < nodes.length; i += 1) {
-    if (visited[i]) continue;
-    const seedNode = nodes[i];
-    const cluster = [seedNode];
-    visited[i] = true;
-
-    for (let j = i + 1; j < nodes.length; j += 1) {
-      if (visited[j]) continue;
-      const other = nodes[j];
-      const distance = Math.hypot(seedNode.x - other.x, seedNode.y - other.y);
-      if (distance < eps) {
-        cluster.push(other);
-        visited[j] = true;
-      }
+    width,
+    height,
+    palette,
+    fields,
+    grids,
+    circles,
+    planes,
+    lines,
+    arcs,
+    gesture,
+    halos,
+    zigzags,
+    details,
+    logoMotifs,
+    grainSeed: Math.floor(rng() * 4294967296),
+    originMarker: createOriginToken(`${width}x${height}:${profile.energy}:${profile.impulsiveness}`),
+    profile,
+    lineage: {
+      letters: letters.map(({ key, count, share, x, y, colorIndex }) => ({
+        key, count, share, x, y, color: palette.palette[colorIndex], colorName: BRAND_NAMES[colorIndex]
+      })),
+      mousePath: path,
+      turns,
+      pauses: halos.map((halo) => ({ x: halo.x, y: halo.y, r: halo.r, duration: halo.duration })),
+      bpm: keyboard.bpm,
+      burstScore: keyboard.burstScore
     }
-
-    const center = averagePoint(cluster);
-    clusters.push({
-      x: center.x,
-      y: center.y,
-      direction: rng() * Math.PI * 2,
-      density: clamp(cluster.length / 3, 0.3, 1),
-      colorShift: Math.floor(rng() * 32)
-    });
-  }
-
-  return clusters;
-}
-
-function averagePoint(points) {
-  const sum = points.reduce((acc, point) => ({ x: acc.x + point.x, y: acc.y + point.y }), { x: 0, y: 0 });
-  return { x: sum.x / points.length, y: sum.y / points.length };
-}
-
-function createShape(layerType, family, features, profile, rng, width, height, palette, existingShapes) {
-  const baseSize = {
-    dominant: 120 + rng() * 140,
-    secondary: 50 + rng() * 42,
-    detail: 14 + rng() * 24
-  }[layerType];
-
-  const maxSize = layerType === 'dominant'
-    ? Math.min(width, height) * 0.42
-    : layerType === 'secondary'
-      ? Math.min(width, height) * 0.22
-      : Math.min(width, height) * 0.098;
-
-  const size = clamp(
-    baseSize * (0.75 + family.density * 0.52 + (family.weight || 0.1) * 0.68) * (1 + profile.exploration * 0.18),
-    layerType === 'dominant' ? 100 : layerType === 'secondary' ? 32 : 10,
-    maxSize
-  );
-
-  const opacity = layerType === 'dominant'
-    ? clamp(0.92 + rng() * 0.08, 0.88, 1)
-    : layerType === 'secondary'
-      ? clamp(0.72 + rng() * 0.14, 0.6, 0.86)
-      : clamp(0.5 + rng() * 0.16, 0.42, 0.72);
-
-  const shape = {
-    type: determineShapeType(layerType, profile.energy, profile.impulsiveness, average(features.mouse.directionChanges || [0]), rng()),
-    x: 0,
-    y: 0,
-    size,
-    rotation: rng() * Math.PI * 2,
-    color: chooseShapeColor(layerType, rng(), palette, family),
-    opacity,
-    layerType,
-    stroke: layerType === 'detail' ? 'rgba(14, 18, 28, 0.18)' : null,
-    radius: size * 0.52
   };
-
-  const padding = layerType === 'detail' ? 16 : layerType === 'secondary' ? 36 : 62;
-  const minDistance = shape.radius + padding;
-  const position = findNonOverlappingPosition(family, layerType, width, height, rng, minDistance, existingShapes || []);
-
-  if (!position) return null;
-  shape.x = position.x;
-  shape.y = position.y;
-  return shape;
 }
 
-function findNonOverlappingPosition(family, layerType, width, height, rng, minDistance, existingShapes) {
-  const maxAttempts = layerType === 'dominant' ? 24 : layerType === 'secondary' ? 18 : 14;
-  let bestCandidate = null;
-  let bestScore = Infinity;
-  const acceptableScore = layerType === 'dominant' ? 10 : layerType === 'secondary' ? 24 : 42;
+// ---- inputs --------------------------------------------------------------
 
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const candidate = placeShape(family, layerType, width, height, rng);
-    const score = computeConflict(candidate, minDistance, existingShapes, layerType);
-    if (score <= acceptableScore) return candidate;
+function rankLetters(keyboard, width, height) {
+  const entries = keyboard && keyboard.keyUsage ? Object.entries(keyboard.keyUsage) : [];
+  const total = entries.reduce((sum, [, count]) => sum + count, 0) || 1;
+  return entries
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 8)
+    .map(([key, count]) => ({
+      key,
+      count,
+      share: count / total,
+      colorIndex: letterColorIndex(key),
+      ...mapKeyToPosition(key, width, height)
+    }));
+}
+
+/** Evenly re-sample the cursor path (by index) to at most `maxPoints` points. */
+function simplifyPath(events, maxPoints) {
+  if (!events || events.length < 3) return [];
+  const step = Math.max(1, Math.ceil(events.length / maxPoints));
+  const out = [];
+  for (let i = 0; i < events.length; i += step) out.push({ x: events[i].x, y: events[i].y });
+  const last = events[events.length - 1];
+  if (out[out.length - 1].x !== last.x || out[out.length - 1].y !== last.y) out.push({ x: last.x, y: last.y });
+  // drop near-duplicates
+  return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.y - out[i - 1].y) > 2);
+}
+
+/** Points where the path turns sharply; each carries the outgoing direction. */
+function findTurns(path, threshold) {
+  const turns = [];
+  for (let i = 1; i < path.length - 1; i += 1) {
+    const a = Math.atan2(path[i].y - path[i - 1].y, path[i].x - path[i - 1].x);
+    const b = Math.atan2(path[i + 1].y - path[i].y, path[i + 1].x - path[i].x);
+    let delta = Math.abs(b - a);
+    if (delta > Math.PI) delta = 2 * Math.PI - delta;
+    if (delta >= threshold) turns.push({ x: path[i].x, y: path[i].y, angle: b, sharpness: delta });
+  }
+  return turns.sort((p, q) => q.sharpness - p.sharpness);
+}
+
+// ---- placement -----------------------------------------------------------
+
+function overlapScore(x, y, r, placed) {
+  let score = 0;
+  for (const other of placed) {
+    const gap = Math.hypot(other.x - x, other.y - y) - (other.r + r) * 0.82;
+    if (gap < 0) score += -gap;
+  }
+  return score;
+}
+
+function placeNear(cx, cy, spread, r, rng, width, height, placed, attempts = 18) {
+  let best = null;
+  let bestScore = Infinity;
+  const margin = Math.min(r * 0.6, Math.min(width, height) * 0.08);
+  for (let i = 0; i < attempts; i += 1) {
+    const angle = rng() * Math.PI * 2;
+    const dist = spread * Math.sqrt(rng());
+    const x = clamp(cx + Math.cos(angle) * dist, margin, width - margin);
+    const y = clamp(cy + Math.sin(angle) * dist, margin, height - margin);
+    const score = overlapScore(x, y, r, placed);
     if (score < bestScore) {
       bestScore = score;
-      bestCandidate = candidate;
+      best = { x, y };
+      if (score === 0) break;
     }
   }
-
-  return bestCandidate || placeShape(family, layerType, width, height, rng);
+  return best;
 }
 
-function computeConflict(candidate, minDistance, existingShapes, layerType) {
-  if (!existingShapes.length) return 0;
-  let totalPenalty = 0;
-  let conflicts = 0;
-  const loosenFactor = layerType === 'detail' ? 0.55 : layerType === 'secondary' ? 0.78 : 1;
+// ---- elements ------------------------------------------------------------
 
-  existingShapes.forEach((shape) => {
-    const distance = Math.hypot(shape.x - candidate.x, shape.y - candidate.y);
-    const shapeRadius = shape.radius || shape.size * 0.5;
-    const requiredDistance = shapeRadius + minDistance;
-    const gap = distance - requiredDistance;
-    if (gap < 0) {
-      conflicts += 1;
-      totalPenalty += Math.pow(Math.abs(gap) + 3, 1.85) * loosenFactor;
-    } else if (gap < 24) {
-      totalPenalty += (24 - gap) * 0.14 * loosenFactor;
+function createConcentricCircles(letters, keyboard, profile, rng, width, height, minSide, palette, placed) {
+  const circles = [];
+  const ringCount = 3 + Math.round(clamp((keyboard.bpm - 40) / 180, 0, 1) * 4);
+  const source = letters.length
+    ? letters.slice(0, 5)
+    : [{ key: null, share: 0.4 + rng() * 0.2, colorIndex: Math.floor(rng() * 6), x: width * (0.3 + rng() * 0.4), y: height * (0.3 + rng() * 0.4) }];
+
+  source.forEach((letter, index) => {
+    const isTop = index < 3;
+    const r = clamp(
+      minSide * (isTop ? 0.07 + letter.share * 0.42 : 0.035 + letter.share * 0.2) * (0.9 + profile.exploration * 0.25),
+      minSide * 0.03,
+      minSide * 0.25
+    );
+    const spot = placeNear(letter.x, letter.y, minSide * 0.12, r, rng, width, height, placed);
+    const rings = [];
+    const n = isTop ? ringCount : Math.max(2, ringCount - 2);
+    for (let i = 0; i < n; i += 1) {
+      const t = 1 - i / n;
+      const colorIndex = (letter.colorIndex + i * (1 + Math.floor(rng() * 3))) % 6;
+      rings.push({ r: r * t, color: palette.palette[colorIndex] });
     }
+    circles.push({
+      x: spot.x,
+      y: spot.y,
+      r,
+      rings,
+      core: rng() < 0.55 ? palette.ink : palette.palette[(letter.colorIndex + 3) % 6],
+      glow: palette.palette[letter.colorIndex],
+      outline: rng() < 0.6,
+      letter: letter.key,
+      colorName: BRAND_NAMES[letter.colorIndex],
+      source: letter.key ? 'keys' : 'profile'
+    });
+    placed.push({ x: spot.x, y: spot.y, r });
   });
-
-  return totalPenalty + conflicts * 3.2 * loosenFactor;
+  return circles;
 }
 
-function selectWeightedFamily(families, rng) {
-  const totalWeight = families.reduce((sum, family) => sum + (family.weight || 0.1), 0);
-  let target = rng() * totalWeight;
-  for (const family of families) {
-    target -= family.weight || 0.1;
-    if (target <= 0) return family;
-  }
-  return families[0];
-}
-
-function determineShapeType(layerType, energy, impulsiveness, directionChange, pick) {
-  if (layerType === 'detail') {
-    if (pick > 0.65) return 'dot';
-    return pick > 0.35 ? 'line' : 'triangle';
-  }
-  if (directionChange > 1.2) return pick < 0.6 ? 'triangle' : 'rectangle';
-  if (energy > 0.7 && pick < 0.6) return 'triangle';
-  if (impulsiveness > 0.65 && pick < 0.45) return 'rectangle';
-  if (layerType === 'dominant') return pick > 0.45 ? 'circle' : 'triangle';
-  if (layerType === 'secondary') return pick < 0.55 ? 'rectangle' : 'circle';
-  return pick < 0.5 ? 'triangle' : 'dot';
-}
-
-function chooseShapeColor(layerType, pick, palette, family) {
-  const colors = [...palette.palette, ...(palette.detailPalette || palette.palette)];
-  const index = Math.floor((family.colorShift + pick * colors.length) % colors.length);
-  if (layerType === 'dominant') {
-    return colors[index];
-  }
-  if (layerType === 'secondary') {
-    return pick > 0.5 ? colors[(index + 2) % colors.length] : addOpacity(colors[(index + 1) % colors.length], 0.96);
-  }
-  if (pick > 0.75) return colors[(index + 4) % colors.length];
-  return addOpacity(colors[index], 0.92);
-}
-
-function placeShape(family, layerType, width, height, rng) {
-  const radius = layerType === 'dominant' ? 260 : layerType === 'secondary' ? 150 : 90;
-  const distance = radius * (0.3 + rng() * 0.7);
-  const angle = family.direction + rng() * Math.PI * 2;
-  return {
-    x: clamp(family.x + Math.cos(angle) * distance, 60, width - 60),
-    y: clamp(family.y + Math.sin(angle) * distance, 60, height - 60)
-  };
-}
-
-function createStructureLines(profile, rng, width, height, palette) {
-  const lines = [];
-  const count = 3 + Math.round(profile.impulsiveness * 5);
-  const lineColors = [palette.lineAccent, palette.palette[0], palette.palette[5], palette.palette[3], palette.palette[1]];
+function createColorFields(letters, profile, rng, width, height, minSide, palette) {
+  const count = 2 + Math.round(profile.exploration * 2);
+  const fields = [];
   for (let i = 0; i < count; i += 1) {
-    const strong = rng() < 0.45;
-    const isVertical = rng() < 0.45;
-    const startX = isVertical ? (rng() < 0.5 ? 0 : width) : rng() * width;
-    const startY = isVertical ? rng() * height : (rng() < 0.5 ? 0 : height);
-    const endX = isVertical ? startX + (rng() - 0.5) * width * 0.22 : (startX < width * 0.5 ? width : 0);
-    const endY = isVertical ? (startY < height * 0.5 ? height : 0) : startY + (rng() - 0.5) * height * 0.22;
+    const letter = letters[i % Math.max(1, letters.length)];
+    const colorIndex = letter ? (letter.colorIndex + i * 2) % 6 : Math.floor(rng() * 6);
+    fields.push({
+      x: letter ? clamp(letter.x + (rng() - 0.5) * width * 0.3, 0, width) : rng() * width,
+      y: letter ? clamp(letter.y + (rng() - 0.5) * height * 0.3, 0, height) : rng() * height,
+      r: minSide * (0.3 + rng() * 0.25) * (0.75 + profile.exploration * 0.5),
+      color: palette.palette[colorIndex],
+      alpha: 0.12 + rng() * 0.1,
+      source: letter ? 'keys' : 'profile'
+    });
+  }
+  return fields;
+}
+
+function createGrids(keyboard, profile, rng, width, height, minSide, palette, placed) {
+  // Regular typing (low variability) → more ordered grids.
+  const order = clamp(1 - keyboard.variability / 1.2, 0, 1);
+  const count = Math.round(order * 2 + profile.stability * 1.2);
+  const grids = [];
+  for (let i = 0; i < count; i += 1) {
+    const cols = 3 + Math.floor(rng() * 4);
+    const rows = 2 + Math.floor(rng() * 4);
+    const cell = minSide * (0.018 + rng() * 0.022);
+    const r = Math.hypot(cols, rows) * cell * 0.5;
+    const spot = placeNear(rng() * width, rng() * height, minSide * 0.4, r, rng, width, height, placed);
+    const a = Math.floor(rng() * 6);
+    grids.push({
+      x: spot.x,
+      y: spot.y,
+      cols,
+      rows,
+      cell,
+      rotation: (rng() - 0.5) * 0.9,
+      colors: [palette.palette[a], rng() < 0.5 ? palette.ink : palette.palette[(a + 3) % 6]],
+      gapColor: palette.background,
+      source: 'rhythm'
+    });
+    placed.push({ x: spot.x, y: spot.y, r });
+  }
+  return grids;
+}
+
+function createPlanes(profile, rng, width, height, minSide, palette, placed, letters) {
+  const count = 3 + Math.round(profile.energy * 3 + profile.impulsiveness * 2);
+  const planes = [];
+  for (let i = 0; i < count; i += 1) {
+    const pick = rng();
+    const type = pick < 0.25 + profile.impulsiveness * 0.3 ? 'wedge' : pick < 0.75 ? 'quad' : 'semicircle';
+    const size = minSide * (type === 'wedge' ? 0.3 + rng() * 0.35 : 0.1 + rng() * 0.16);
+    const anchor = letters[i % Math.max(1, letters.length)];
+    const spot = placeNear(
+      anchor ? anchor.x : width * 0.5,
+      anchor ? anchor.y : height * 0.5,
+      minSide * 0.45,
+      size * 0.35,
+      rng,
+      width,
+      height,
+      placed,
+      10
+    );
+    const colorIndex = Math.floor(rng() * 6);
+    planes.push({
+      type,
+      x: spot.x,
+      y: spot.y,
+      size,
+      aspect: type === 'wedge' ? 0.08 + rng() * 0.12 : 0.45 + rng() * 0.6,
+      skew: (rng() - 0.5) * 0.5,
+      rotation: rng() * Math.PI * 2,
+      color: palette.palette[colorIndex],
+      alpha: 0.55 + rng() * 0.35,
+      outline: rng() < 0.4,
+      source: 'profile'
+    });
+  }
+  return planes;
+}
+
+function createLines(path, turns, mouse, profile, rng, width, height, minSide) {
+  const count = 4 + Math.round(profile.impulsiveness * 6 + clamp(average(mouse.directionChanges || [0]), 0, 1.5) * 3);
+  const anchors = turns.length ? turns : path;
+  const lines = [];
+  for (let i = 0; i < count; i += 1) {
+    const anchor = anchors.length ? anchors[i % anchors.length] : null;
+    const x = anchor ? anchor.x : rng() * width;
+    const y = anchor ? anchor.y : rng() * height;
+    const baseAngle = anchor && anchor.angle !== undefined ? anchor.angle : rng() * Math.PI;
+    const angle = baseAngle + (rng() - 0.5) * 0.5;
+    const length = minSide * (0.25 + rng() * 0.7);
+    const bias = rng(); // how far the line extends on each side of its anchor
+    const heavy = rng() < 0.18 + profile.energy * 0.2;
     lines.push({
-      x1: startX,
-      y1: startY,
-      x2: clamp(endX, 0, width),
-      y2: clamp(endY, 0, height),
-      width: strong ? 5 + Math.round(profile.energy * 6) : 2 + Math.round(profile.energy * 5),
-      color: strong ? `rgba(18, 18, 20, ${clamp(0.72 - profile.stability * 0.16, 0.34, 0.7)})` : addOpacity(lineColors[Math.floor(rng() * lineColors.length)], 0.88),
-      type: strong ? 'hard' : 'soft'
+      x1: x - Math.cos(angle) * length * bias,
+      y1: y - Math.sin(angle) * length * bias,
+      x2: x + Math.cos(angle) * length * (1 - bias),
+      y2: y + Math.sin(angle) * length * (1 - bias),
+      width: heavy ? 3.5 + profile.energy * 5 : 1 + rng() * 1.6,
+      parallel: rng() < 0.22 ? 2 + Math.floor(rng() * 3) : 1,
+      spacing: 5 + rng() * 7,
+      anchor: anchor ? { x, y } : null,
+      source: anchor ? 'mouse' : 'profile'
     });
   }
   return lines;
 }
 
-function createBrushStrokes(profile, rng, width, height, palette, mouseEvents, mouseFeatures) {
-  const strokes = [];
-  const motionIntensity = clamp(mouseFeatures.pathLength / 9000, 0, 1);
-  const mousePathStroke = mouseEvents.length > 6 ? createMousePathStroke(mouseEvents, palette, motionIntensity, rng) : null;
-
-  if (mousePathStroke) {
-    // create two categories: subtle (transparent replica) + artist (painterly strokes)
-    const fullPalette = [...palette.palette, ...(palette.detailPalette || [])];
-    const sampled = sampleMousePath(mouseEvents, 64);
-
-    // subtle stroke: follows mouse, very low opacity, uses various palette colors as soft overlays
-    const subtleColor = addOpacity(fullPalette[Math.floor(rng() * fullPalette.length)], 0.18 + motionIntensity * 0.2);
-    strokes.push({
-      type: 'subtle',
-      points: sampled,
-      color: subtleColor,
-      thickness: clamp(6 + motionIntensity * 10, 4, 26),
-      opacity: 0.08 + motionIntensity * 0.18
-    });
-
-    // artist strokes: stronger, appear where the mouse was; create 2-3 layered strokes with different colors
-    const numArtist = 2 + Math.round(Math.min(2, motionIntensity * 2));
-    for (let i = 0; i < numArtist; i += 1) {
-      const base = fullPalette[(i + Math.floor(rng() * fullPalette.length)) % fullPalette.length];
-      // slightly modify hue/lightness for variety
-      const color = adjustHsl(base, (i % 2 ? 6 : -6), i * 4 - 6);
-      const jittered = sampled.map((p, idx) => ({
-        x: p.x + (rng() - 0.5) * 14 * (1 - idx / sampled.length),
-        y: p.y + (rng() - 0.5) * 14 * (1 - idx / sampled.length)
-      }));
-      strokes.push({
-        type: 'artist',
-        points: jittered,
-        color,
-        thickness: clamp(14 + motionIntensity * 36 + rng() * 12, 10, 96),
-        opacity: clamp(0.5 + motionIntensity * 0.4 - i * 0.12, 0.28, 1)
-      });
-    }
-
-    return strokes;
-  }
-
-  const count = 1 + Math.round(profile.impulsiveness * 2);
-  const types = ['broad', 'arc', 'swirl', 'split', 'splash'];
-  const strokePalette = [...palette.palette.slice(0, -1), ...palette.detailPalette];
-
+function createArcs(circles, mouse, profile, rng, minSide) {
+  const curl = clamp(average(mouse.directionChanges || [0]) / 1.2, 0, 1);
+  const count = 1 + Math.round(curl * 2 + profile.exploration);
+  const arcs = [];
   for (let i = 0; i < count; i += 1) {
-    const baseColor = strokePalette[Math.floor(rng() * strokePalette.length)];
-    const strokeColor = rng() < 0.12 ? palette.lineAccent : baseColor;
-    const energyFactor = 0.5 + profile.energy * 0.5;
-    const impulseFactor = 0.6 + profile.impulsiveness * 0.4;
-
-    strokes.push({
-      type: types[Math.floor(rng() * types.length)],
-      x: rng() * width,
-      y: rng() * height,
-      length: clamp(220 + energyFactor * 260 + rng() * 260, 160, Math.min(width, height) * 0.85),
-      angle: rng() * Math.PI * 2,
-      thickness: clamp(14 + impulseFactor * 24 + rng() * 16, 14, 68),
-      color: strokeColor,
-      opacity: 1,
-      curve: clamp((rng() - 0.5) * 1.2 * impulseFactor, -0.65, 0.65),
-      detail: rng(),
-      spread: clamp(0.06 + rng() * 0.24, 0.05, 0.3),
-      wobble: clamp(0.5 + rng() * 0.5, 0.5, 1)
+    const host = circles[i % Math.max(1, circles.length)];
+    if (!host) break;
+    const start = rng() * Math.PI * 2;
+    arcs.push({
+      x: host.x + (rng() - 0.5) * host.r * 0.6,
+      y: host.y + (rng() - 0.5) * host.r * 0.6,
+      r: host.r * (1.25 + rng() * 0.9) + minSide * 0.02,
+      start,
+      end: start + Math.PI * (0.45 + rng() * 0.8),
+      width: 1.5 + rng() * 2.5 + profile.energy * 2,
+      source: 'mouse'
     });
   }
-
-  return strokes;
+  return arcs;
 }
 
-function sampleMousePath(points, maxPoints = 26) {
-  if (points.length <= maxPoints) {
-    return points.map((pt) => ({ x: pt.x, y: pt.y }));
-  }
-
-  const step = Math.max(1, Math.floor(points.length / maxPoints));
-  return points.filter((_, index) => index % step === 0).map((pt) => ({ x: pt.x, y: pt.y }));
-}
-
-function createMousePathStroke(mouseEvents, palette, motionIntensity, rng) {
-  const points = sampleMousePath(mouseEvents, 32);
-  if (!points || points.length < 3) return null;
-
-  // compute simple metrics to detect trivial or edge-anchored traces
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-  const bboxW = maxX - minX;
-  const bboxH = maxY - minY;
-  const bboxArea = bboxW * bboxH;
-  const pathLength = points.reduce((sum, pt, i) => {
-    if (i === 0) return 0;
-    const dx = pt.x - points[i - 1].x;
-    const dy = pt.y - points[i - 1].y;
-    return sum + Math.hypot(dx, dy);
-  }, 0);
-
-  // ignore tiny jitter or traces located tightly at edges (likely accidental)
-  const edgeMargin = 80;
-  const nearEdge = (minX < edgeMargin) || (minY < edgeMargin) || (maxX > window.innerWidth - edgeMargin) || (maxY > window.innerHeight - edgeMargin);
-  if (pathLength < 48 || bboxArea < 2500 || (nearEdge && pathLength < 160)) {
-    return null;
-  }
-
-  const baseColor = palette.main;
-  const thickness = clamp(12 + motionIntensity * 32, 12, 52);
-  const opacity = clamp(0.28 + motionIntensity * 0.26, 0.28, 0.7);
-
+function createGesture(path, mouse, profile, palette, rng, letters) {
+  if (path.length < 4) return null;
+  const xs = path.map((p) => p.x);
+  const ys = path.map((p) => p.y);
+  const spread = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+  if (spread < 2500) return null;
+  const speed = clamp(average(mouse.speedSamples || [0]) / 0.8, 0, 1);
+  const colorIndex = letters[0] ? (letters[0].colorIndex + 2) % 6 : Math.floor(rng() * 6);
   return {
-    type: 'mousePath',
-    points,
-    color: baseColor,
-    thickness,
-    opacity,
-    smooth: true
+    points: path,
+    width: 2.5 + speed * 5 + profile.energy * 2,
+    color: palette.ink,
+    band: palette.palette[colorIndex],
+    bandWidth: 6 + speed * 10,
+    bandOffset: 6 + rng() * 6,
+    source: 'mouse'
   };
 }
 
-function createTextureMarks(features, profile, rng, width, height, palette) {
-  const marks = [];
-  const count = 28 + Math.round(profile.exploration * 18);
-  const colors = [...palette.palette, ...(palette.detailPalette || palette.palette)];
+function createHalos(mouse, rng, width, height, minSide, palette) {
+  const pauses = [...(mouse.pauses || [])].sort((a, b) => b.duration - a.duration).slice(0, 5);
+  return pauses.map((pause) => {
+    const colorIndex = Math.floor(rng() * 6);
+    return {
+      x: clamp(pause.x, 0, width),
+      y: clamp(pause.y, 0, height),
+      r: clamp(minSide * 0.018 + pause.duration * 0.012, minSide * 0.018, minSide * 0.075),
+      duration: pause.duration,
+      color: palette.palette[colorIndex],
+      glow: palette.palette[(colorIndex + 3) % 6],
+      source: 'pause'
+    };
+  });
+}
 
+function createZigzags(keyboard, profile, rng, width, height, minSide) {
+  const count = Math.round(keyboard.burstScore * 3 + profile.energy * 1.5);
+  const zigzags = [];
   for (let i = 0; i < count; i += 1) {
-    const base = colors[i % colors.length];
-    const type = rng() < 0.22 ? 'dot' : rng() < 0.48 ? 'halo' : rng() < 0.78 ? 'dash' : 'square';
-    marks.push({
+    zigzags.push({
       x: rng() * width,
       y: rng() * height,
-      radius: 4 + rng() * 18,
-      squareSize: 6 + rng() * 20,
-      thickness: clamp(1 + rng() * 2.2, 1, 3.6),
-      length: 14 + rng() * 26,
+      length: minSide * (0.12 + rng() * 0.18),
+      amplitude: minSide * (0.012 + rng() * 0.02),
+      teeth: 5 + Math.floor(rng() * 7),
       rotation: rng() * Math.PI * 2,
-      color: addOpacity(base, clamp(0.08 + rng() * 0.14 + profile.stability * 0.05, 0.06, 0.26)),
-      stroke: addOpacity(base, clamp(0.14 + rng() * 0.16, 0.14, 0.36)),
-      type
+      width: 1.5 + rng() * 2,
+      source: 'rhythm'
     });
   }
+  return zigzags;
+}
 
-  return marks;
+function createDetails(letters, profile, rng, width, height, minSide, palette) {
+  const count = 16 + Math.round(profile.exploration * 22);
+  const kinds = ['dot', 'dot', 'square', 'cross', 'semicircle', 'ring'];
+  const details = [];
+  for (let i = 0; i < count; i += 1) {
+    const letter = letters.length ? letters[(i + 3) % letters.length] : null;
+    const nearLetter = letter && rng() < 0.5;
+    const colorIndex = letter ? (letter.colorIndex + i) % 6 : Math.floor(rng() * 6);
+    details.push({
+      type: kinds[Math.floor(rng() * kinds.length)],
+      x: nearLetter ? clamp(letter.x + (rng() - 0.5) * minSide * 0.5, 0, width) : rng() * width,
+      y: nearLetter ? clamp(letter.y + (rng() - 0.5) * minSide * 0.5, 0, height) : rng() * height,
+      size: minSide * (0.006 + rng() * 0.018),
+      rotation: rng() * Math.PI * 2,
+      color: rng() < 0.25 ? palette.ink : palette.palette[colorIndex],
+      source: nearLetter ? 'keys' : 'profile'
+    });
+  }
+  return details;
 }

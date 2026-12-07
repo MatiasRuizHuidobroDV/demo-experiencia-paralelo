@@ -1,5 +1,7 @@
-import { escapeXml, clamp, sampleCatmullRom } from './utils.js';
+import { escapeXml, clamp } from './utils.js';
 import { provenanceConfig } from './provenanceService.js';
+import { mulberry32 } from './behaviorAnalysis.js';
+import { planePath, lineCopies, gesturePoints, offsetPolyline, zigzagPoints } from './renderService.js';
 
 export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
   const outW = targetWidth || canvas.width;
@@ -34,214 +36,127 @@ function triggerDownload(url, filename) {
   URL.revokeObjectURL(url);
 }
 
-function generateSVG(composition, metadata, outputWidth, outputHeight) {
-  const { width, height, palette, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail, originMarker } = composition;
-  const xmlns = 'http://www.w3.org/2000/svg';
-  const meta = JSON.stringify({
-    seed: metadata.seed,
-    originMarker,
-    provenance: provenanceConfig,
-    ...metadata.profile
-  }, null, 2);
-  const outW = outputWidth || width;
-  const outH = outputHeight || height;
-  // keep original viewBox but set exported width/height to requested resolution
-  const lines = [`<svg xmlns="${xmlns}" viewBox="0 0 ${width} ${height}" width="${outW}" height="${outH}">`];
+const n = (value) => Number(value.toFixed(2));
+const deg = (rad) => n((rad * 180) / Math.PI);
+const poly = (pts) => pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ');
+const pathFrom = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'} ${n(p.x)} ${n(p.y)}`).join(' ');
 
-  lines.push('<defs>');
-  lines.push(`<linearGradient id="bgGradient" x1="0" y1="0" x2="1" y2="1">`);
-  lines.push(`<stop offset="0%" stop-color="${palette.background}" />`);
-  lines.push(`<stop offset="100%" stop-color="${palette.backgroundSoft}" />`);
-  lines.push('</linearGradient>');
-  lines.push('</defs>');
-  lines.push(`<rect width="100%" height="100%" fill="url(#bgGradient)" />`);
-  lines.push(`<!-- provenance:${originMarker || 'none'} -->`);
-  lines.push(`<metadata>${escapeXml(meta)}</metadata>`);
+export function generateSVG(composition, metadata, outputWidth, outputHeight) {
+  const c = composition;
+  const { width, height, palette, originMarker } = c;
+  const ink = palette.ink;
+  const meta = JSON.stringify({ seed: metadata.seed, originMarker, provenance: provenanceConfig, ...metadata.profile }, null, 2);
+  const out = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${outputWidth || width}" height="${outputHeight || height}">`];
+  const defs = [];
 
-  structureLines.forEach((line) => {
-    const x1 = line.x1;
-    const y1 = line.y1;
-    const x2 = line.x2;
-    const y2 = line.y2;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const perpX = -dy / len;
-    const perpY = dx / len;
-    const offset = Math.min(40, Math.max(6, len * 0.03));
-    const cx = (x1 + x2) * 0.5 + perpX * offset;
-    const cy = (y1 + y2) * 0.5 + perpY * offset;
-    const d = `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
-    lines.push(`<path d="${d}" stroke="${line.color}" stroke-width="${line.width}" stroke-linecap="round" fill="none" />`);
+  defs.push(`<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${palette.background}"/><stop offset="100%" stop-color="${palette.backgroundSoft}"/></linearGradient>`);
+  defs.push('<radialGradient id="vignette" cx="50%" cy="50%" r="75%"><stop offset="45%" stop-color="rgb(60,40,20)" stop-opacity="0"/><stop offset="100%" stop-color="rgb(60,40,20)" stop-opacity="0.12"/></radialGradient>');
+  const radial = (id, color, inner, opacity) =>
+    defs.push(`<radialGradient id="${id}"><stop offset="${inner}" stop-color="${color}" stop-opacity="${opacity}"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></radialGradient>`);
+
+  const body = [];
+  body.push(`<!-- provenance:${originMarker || 'none'} -->`);
+  body.push(`<metadata>${escapeXml(meta)}</metadata>`);
+  body.push('<rect width="100%" height="100%" fill="url(#bg)"/>');
+  body.push('<rect width="100%" height="100%" fill="url(#vignette)"/>');
+
+  c.fields.forEach((f, i) => {
+    radial(`field${i}`, f.color, '0%', n(f.alpha));
+    body.push(`<circle cx="${n(f.x)}" cy="${n(f.y)}" r="${n(f.r)}" fill="url(#field${i})"/>`);
   });
 
-  if (interactionTrail && interactionTrail.points.length) {
-    lines.push(`<path d="${escapeXml(interactionTrail.points.map((point, index) => (index === 0 ? `M ${point.x} ${point.y}` : `L ${point.x} ${point.y}`)).join(' '))}" fill="none" stroke="${interactionTrail.color}" stroke-width="${interactionTrail.width}" stroke-opacity="${interactionTrail.opacity}" stroke-linecap="round" stroke-linejoin="round" />`);
-    interactionTrail.pulsePoints.forEach((point) => {
-      lines.push(`<circle cx="${point.x}" cy="${point.y}" r="${point.radius}" fill="${interactionTrail.color}" fill-opacity="0.18" />`);
-    });
-  }
-
-  logoMotifs.forEach((motif) => {
-    const transform = `translate(${motif.x} ${motif.y}) rotate(${motif.rotation}) scale(${motif.scale})`;
-    const strokeAttrs = motif.stroke ? ` stroke="${motif.stroke}" stroke-width="${motif.strokeWidth || 2}"` : '';
-    lines.push(`<path d="${escapeXml(motif.path)}" fill="${motif.fill}" opacity="${motif.opacity}" transform="${transform}"${strokeAttrs} />`);
-  });
-
-  ['dominant', 'secondary', 'detail'].forEach((layerType) => {
-    shapes.filter((shape) => shape.layerType === layerType).forEach((shape) => {
-      lines.push(renderShapeSVG(shape));
-    });
-  });
-
-  brushStrokes.forEach((stroke) => {
-    const pathData = renderBrushStrokeSVG(stroke);
-    if (pathData) {
-      if (stroke.type === 'mousePath' || stroke.type === 'artist') {
-        // export tapered path as series of circles to approximate painterly taper
-        const rawPoints = stroke.points || [];
-        if (rawPoints.length) {
-          const points = sampleCatmullRom(rawPoints, Math.max(24, rawPoints.length * 3));
-          const distances = [0];
-          for (let i = 1; i < points.length; i += 1) {
-            const dx = points[i].x - points[i - 1].x;
-            const dy = points[i].y - points[i - 1].y;
-            distances.push(distances[i - 1] + Math.hypot(dx, dy));
-          }
-          const total = distances[distances.length - 1] || 1;
-          for (let i = 0; i < points.length; i += 1) {
-            const t = distances[i] / total;
-            const taper = 0.25 + 0.75 * Math.pow(Math.sin(Math.PI * t), 1.2);
-            const baseFactor = stroke.type === 'artist' ? 0.55 : 0.5;
-            const r = Math.max(1, stroke.thickness * baseFactor * taper);
-            lines.push(`<circle cx="${points[i].x}" cy="${points[i].y}" r="${r}" fill="${stroke.color}" fill-opacity="${stroke.opacity || 1}" />`);
-          }
-        }
-      } else {
-        const transform = `translate(${stroke.x} ${stroke.y}) rotate(${(stroke.angle * 180) / Math.PI})`;
-        const opacityAttr = stroke.opacity ? ` stroke-opacity="${stroke.opacity}"` : '';
-        lines.push(`<path d="${escapeXml(pathData)}" fill="none" stroke="${stroke.color || 'rgb(18, 18, 22)'}"${opacityAttr} stroke-linecap="round" stroke-linejoin="round" stroke-width="${stroke.thickness}" transform="${transform}" />`);
+  c.grids.forEach((g) => {
+    const w = g.cols * g.cell;
+    const h = g.rows * g.cell;
+    const cells = [`<rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" fill="${g.gapColor}"/>`];
+    for (let r = 0; r < g.rows; r += 1) {
+      for (let col = 0; col < g.cols; col += 1) {
+        cells.push(`<rect x="${n(-w / 2 + col * g.cell)}" y="${n(-h / 2 + r * g.cell)}" width="${n(g.cell)}" height="${n(g.cell)}" fill="${g.colors[(r + col) % 2]}"/>`);
       }
     }
+    body.push(`<g transform="translate(${n(g.x)} ${n(g.y)}) rotate(${deg(g.rotation)})"><g opacity="0.92">${cells.join('')}</g><rect x="${n(-w / 2)}" y="${n(-h / 2)}" width="${n(w)}" height="${n(h)}" fill="none" stroke="${ink}" stroke-width="1.2"/></g>`);
   });
 
-  textures.forEach((mark) => {
-    lines.push(renderTextureSVG(mark));
+  c.circles.forEach((s, i) => {
+    defs.push(`<radialGradient id="glow${i}" cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r * 1.7)}" gradientUnits="userSpaceOnUse"><stop offset="47%" stop-color="${s.glow}" stop-opacity="0.45"/><stop offset="100%" stop-color="${s.glow}" stop-opacity="0"/></radialGradient>`);
+    body.push(`<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r * 1.7)}" fill="url(#glow${i})"/>`);
+    s.rings.forEach((ring) => body.push(`<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(ring.r)}" fill="${ring.color}"/>`));
+    body.push(`<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r * 0.14)}" fill="${s.core}"/>`);
+    if (s.outline) body.push(`<circle cx="${n(s.x)}" cy="${n(s.y)}" r="${n(s.r)}" fill="none" stroke="${ink}" stroke-width="${n(clamp(s.r * 0.018, 1, 3))}"/>`);
   });
 
-  lines.push('</svg>');
-  return lines.join('\n');
-}
+  c.planes.forEach((p) => {
+    const pts = planePath(p);
+    const shape = pts
+      ? `<polygon points="${poly(pts)}"`
+      : `<path d="M ${n(-p.size / 2)} 0 A ${n(p.size / 2)} ${n(p.size / 2)} 0 0 1 ${n(p.size / 2)} 0 Z"`;
+    const outline = p.outline ? (pts ? `<polygon points="${poly(pts)}"` : `<path d="M ${n(-p.size / 2)} 0 A ${n(p.size / 2)} ${n(p.size / 2)} 0 0 1 ${n(p.size / 2)} 0 Z"`) + ` fill="none" stroke="${ink}" stroke-width="1.4"/>` : '';
+    body.push(`<g transform="translate(${n(p.x)} ${n(p.y)}) rotate(${deg(p.rotation)})">${shape} fill="${p.color}" fill-opacity="${n(p.alpha)}" style="mix-blend-mode:multiply"/>${outline}</g>`);
+  });
 
-function renderShapeSVG(shape) {
-  const color = shape.color;
-  const opacity = shape.opacity;
-  const strokeAttr = shape.stroke ? ` stroke="${shape.stroke}" stroke-width="1.5"` : '';
+  c.arcs.forEach((a) => {
+    const x1 = a.x + Math.cos(a.start) * a.r;
+    const y1 = a.y + Math.sin(a.start) * a.r;
+    const x2 = a.x + Math.cos(a.end) * a.r;
+    const y2 = a.y + Math.sin(a.end) * a.r;
+    const large = a.end - a.start > Math.PI ? 1 : 0;
+    body.push(`<path d="M ${n(x1)} ${n(y1)} A ${n(a.r)} ${n(a.r)} 0 ${large} 1 ${n(x2)} ${n(y2)}" fill="none" stroke="${ink}" stroke-opacity="0.9" stroke-width="${n(a.width)}" stroke-linecap="round"/>`);
+  });
 
-  if (shape.type === 'circle') {
-    return `<circle cx="${shape.x}" cy="${shape.y}" r="${shape.size * 0.5}" fill="${color}" fill-opacity="${opacity}"${strokeAttr} />`;
-  }
+  c.lines.forEach((line) => {
+    lineCopies(line).forEach((s) => {
+      body.push(`<line x1="${n(s.x1)}" y1="${n(s.y1)}" x2="${n(s.x2)}" y2="${n(s.y2)}" stroke="${ink}" stroke-opacity="0.92" stroke-width="${n(line.width)}"/>`);
+    });
+  });
 
-  if (shape.type === 'rectangle') {
-    return `<rect x="${shape.x - shape.size * 0.5}" y="${shape.y - shape.size * 0.35}" width="${shape.size}" height="${shape.size * 0.7}" fill="${color}" fill-opacity="${opacity}" transform="rotate(${(shape.rotation * 180) / Math.PI}, ${shape.x}, ${shape.y})"${strokeAttr} />`;
-  }
-
-  if (shape.type === 'triangle') {
-    const points = [
-      [shape.x, shape.y - shape.size * 0.55],
-      [shape.x + shape.size * 0.55, shape.y + shape.size * 0.55],
-      [shape.x - shape.size * 0.55, shape.y + shape.size * 0.55]
-    ];
-    return `<polygon points="${points.map((point) => point.join(',')).join(' ')}" fill="${color}" fill-opacity="${opacity}" transform="rotate(${(shape.rotation * 180) / Math.PI}, ${shape.x}, ${shape.y})"${strokeAttr} />`;
-  }
-
-  if (shape.type === 'line') {
-    const x1 = -shape.size * 0.5;
-    const x2 = shape.size * 0.5;
-    const controlY = -shape.size * 0.12 * Math.sin(shape.rotation || 0);
-    const d = `M ${x1} 0 Q 0 ${controlY} ${x2} 0`;
-    return `<path d="${d}" transform="translate(${shape.x} ${shape.y}) rotate(${(shape.rotation * 180) / Math.PI})" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${clamp(shape.size * 0.08, 2, 10)}" stroke-linecap="round" stroke-linejoin="round" />`;
-  }
-
-  if (shape.type === 'explosion') {
-    const count = 8 + Math.round(shape.size / 40);
-    return Array.from({ length: count }).map((_, i) => {
-      const angle = (Math.PI * 2 * i) / count;
-      const x2 = shape.x + Math.cos(angle) * shape.size * 0.6;
-      const y2 = shape.y + Math.sin(angle) * shape.size * 0.6;
-      return `<line x1="${shape.x}" y1="${shape.y}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${clamp(shape.size * 0.04, 1, 8)}" stroke-linecap="round" />`;
-    }).join('\n');
-  }
-
-  if (shape.type === 'dot') {
-    return `<circle cx="${shape.x}" cy="${shape.y}" r="${shape.size * 0.18}" fill="${color}" fill-opacity="${opacity}"${strokeAttr} />`;
-  }
-
-  return '';
-}
-
-function renderBrushStrokeSVG(stroke) {
-  if (stroke.type === 'mousePath' || stroke.type === 'artist') {
-    if (!stroke.points || !stroke.points.length) return '';
-    return stroke.points.map((point, index) => index === 0 ? `M ${point.x} ${point.y}` : `L ${point.x} ${point.y}`).join(' ');
-  }
-
-  if (stroke.type === 'subtle') {
-    if (!stroke.points || !stroke.points.length) return '';
-    const pts = sampleCatmullRom(stroke.points, Math.max(24, stroke.points.length * 3));
-    return pts.map((point, index) => index === 0 ? `M ${point.x} ${point.y}` : `L ${point.x} ${point.y}`).join(' ');
-  }
-
-  const length = stroke.length;
-  if (stroke.type === 'broad') {
-    return `M ${-length * 0.5} 0 Q 0 ${length * stroke.curve * 0.9} ${length * 0.5} 0`;
-  }
-
-  if (stroke.type === 'arc') {
-    const radius = length * 0.38;
-    const sweep = stroke.detail > 0.5 ? 1 : 0;
-    return `M 0 ${-radius} A ${radius} ${radius} 0 0 ${sweep} 0 ${radius}`;
-  }
-
-  if (stroke.type === 'swirl') {
-    const loops = 2 + Math.round((stroke.detail || 0) * 4);
-    const points = [];
-    for (let i = 0; i <= 120; i += 1) {
-      const t = (i / 120) * Math.PI * loops;
-      const radiusPoint = length * 0.15 + (i / 120) * length * 0.38;
-      const x = Math.cos(t) * radiusPoint;
-      const y = Math.sin(t) * radiusPoint * (1 - (stroke.spread || 0) * 0.8);
-      points.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`);
+  if (c.gesture) {
+    const g = c.gesture;
+    const pts = gesturePoints(g);
+    body.push(`<path d="${pathFrom(offsetPolyline(pts, g.bandOffset))}" fill="none" stroke="${g.band}" stroke-opacity="0.75" stroke-width="${n(g.bandWidth)}" stroke-linecap="round" stroke-linejoin="round" style="mix-blend-mode:multiply"/>`);
+    for (let i = 1; i < pts.length; i += 1) {
+      const t = i / (pts.length - 1);
+      const w = g.width * (0.25 + 0.75 * Math.sin(Math.PI * t));
+      body.push(`<line x1="${n(pts[i - 1].x)}" y1="${n(pts[i - 1].y)}" x2="${n(pts[i].x)}" y2="${n(pts[i].y)}" stroke="${g.color}" stroke-width="${n(w)}" stroke-linecap="round"/>`);
     }
-    return points.join(' ');
   }
 
-  if (stroke.type === 'split') {
-    return `M ${-length * 0.5} ${-stroke.thickness * 0.2} Q 0 ${length * (stroke.curve + 0.12)} ${length * 0.5} ${-stroke.thickness * 0.2} M ${-length * 0.5} ${stroke.thickness * 0.2} Q 0 ${length * (stroke.curve - 0.12)} ${length * 0.5} ${stroke.thickness * 0.2}`;
-  }
+  c.halos.forEach((h, i) => {
+    defs.push(`<radialGradient id="halo${i}" cx="${n(h.x)}" cy="${n(h.y)}" r="${n(h.r * 2.6)}" gradientUnits="userSpaceOnUse"><stop offset="23%" stop-color="${h.glow}" stop-opacity="0.55"/><stop offset="100%" stop-color="${h.glow}" stop-opacity="0"/></radialGradient>`);
+    body.push(`<circle cx="${n(h.x)}" cy="${n(h.y)}" r="${n(h.r * 2.6)}" fill="url(#halo${i})"/>`);
+    body.push(`<circle cx="${n(h.x)}" cy="${n(h.y)}" r="${n(h.r)}" fill="${h.color}" stroke="${ink}" stroke-width="1.5"/>`);
+  });
 
-  if (stroke.type === 'splash') {
-    const segments = 10 + Math.round((stroke.detail || 0) * 12);
-    return Array.from({ length: segments }).map((_, i) => {
-      const start = -length * 0.45 + (i / segments) * length * 0.92;
-      const drift = 0;
-      return `M ${start} ${drift} l ${length * 0.09} ${0}`;
-    }).join(' ');
-  }
+  c.zigzags.forEach((z) => {
+    body.push(`<polyline points="${poly(zigzagPoints(z))}" fill="none" stroke="${ink}" stroke-width="${n(z.width)}" transform="translate(${n(z.x)} ${n(z.y)}) rotate(${deg(z.rotation)})"/>`);
+  });
 
-  return `M ${-length * 0.5} 0 L ${length * 0.5} 0`;
+  c.details.forEach((d) => {
+    const t = `transform="translate(${n(d.x)} ${n(d.y)}) rotate(${deg(d.rotation)})"`;
+    if (d.type === 'dot') body.push(`<circle r="${n(d.size / 2)}" fill="${d.color}" ${t}/>`);
+    else if (d.type === 'square') body.push(`<rect x="${n(-d.size / 2)}" y="${n(-d.size / 2)}" width="${n(d.size)}" height="${n(d.size)}" fill="${d.color}" ${t}/>`);
+    else if (d.type === 'cross') body.push(`<path d="M ${n(-d.size)} 0 H ${n(d.size)} M 0 ${n(-d.size)} V ${n(d.size)}" stroke="${d.color}" stroke-width="${n(Math.max(1.2, d.size * 0.25))}" ${t}/>`);
+    else if (d.type === 'semicircle') body.push(`<path d="M ${n(-d.size)} 0 A ${n(d.size)} ${n(d.size)} 0 0 1 ${n(d.size)} 0 Z" fill="${d.color}" ${t}/>`);
+    else body.push(`<circle r="${n(d.size * 0.8)}" fill="none" stroke="${d.color}" stroke-width="${n(Math.max(1, d.size * 0.22))}" ${t}/>`);
+  });
+
+  c.logoMotifs.forEach((m) => {
+    body.push(`<path d="${escapeXml(m.path)}" fill="${m.fill}" opacity="${n(m.opacity)}" transform="translate(${n(m.x)} ${n(m.y)}) rotate(${n(m.rotation)}) scale(${n(m.scale)})"/>`);
+  });
+
+  // grain, same seeded sequence as the canvas renderer
+  const rng = mulberry32(c.grainSeed || 1);
+  const grainCount = Math.round((width * height) / 1600);
+  const grain = [];
+  for (let i = 0; i < grainCount; i += 1) {
+    const dark = rng() < 0.5;
+    const a = 0.02 + rng() * 0.05;
+    const size = 0.6 + rng() * 1.6;
+    grain.push(`<rect x="${n(rng() * width)}" y="${n(rng() * height)}" width="${n(size)}" height="${n(size)}" fill="${dark ? 'rgb(40,30,20)' : 'rgb(255,250,240)'}" fill-opacity="${n(a)}"/>`);
+  }
+  body.push(`<g>${grain.join('')}</g>`);
+
+  out.push(`<defs>${defs.join('')}</defs>`);
+  out.push(...body);
+  out.push('</svg>');
+  return out.join('\n');
 }
-
-function renderTextureSVG(mark) {
-  if (mark.type === 'dot') {
-    return `<circle cx="${mark.x}" cy="${mark.y}" r="${mark.radius}" fill="${mark.color}" />`;
-  }
-
-  if (mark.type === 'halo') {
-    return `<g transform="translate(${mark.x} ${mark.y}) rotate(${(mark.rotation * 180) / Math.PI})"><circle cx="0" cy="0" r="${mark.radius + 2}" fill="none" stroke="${mark.stroke}" stroke-width="${clamp(mark.thickness * 1.3, 1, 4)}" /><circle cx="0" cy="0" r="${mark.radius * 0.6}" fill="${mark.color}" fill-opacity="0.4" /></g>`;
-  }
-
-  return `<g transform="translate(${mark.x} ${mark.y}) rotate(${(mark.rotation * 180) / Math.PI})"><line x1="${-mark.length * 0.5}" y1="0" x2="${mark.length * 0.5}" y2="0" stroke="${mark.stroke}" stroke-width="${mark.thickness}" /><line x1="${-mark.length * 0.4}" y1="${-mark.thickness * 0.4}" x2="${-mark.length * 0.2}" y2="${mark.thickness * 0.6}" stroke="${mark.stroke}" stroke-width="${mark.thickness}" /></g>`;
-}
-
-// `clamp` + `sampleCatmullRom` are shared from ./utils.js

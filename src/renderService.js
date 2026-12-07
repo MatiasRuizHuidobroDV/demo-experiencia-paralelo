@@ -1,114 +1,410 @@
-import { clamp, adjustHsl, sampleCatmullRom } from './utils.js';
+// Canvas 2D renderer for the Kandinsky-style composition (see compositionService.js).
+// Fully deterministic: grain uses a seeded PRNG stored in the composition.
+import { clamp, addOpacity, sampleCatmullRom } from './utils.js';
+import { mulberry32 } from './behaviorAnalysis.js';
+
+/** Back-to-front drawing order. The flashback and build animation use it too. */
+export const LAYER_ORDER = [
+  'ground', 'fields', 'grids', 'circles', 'planes', 'arcs', 'lines',
+  'gesture', 'halos', 'zigzags', 'details', 'logo', 'grain'
+];
 
 export function renderComposition(ctx, composition) {
-  const { width, height, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail, palette } = composition;
-  ctx.clearRect(0, 0, width, height);
-
-  const bgGradient = ctx.createLinearGradient(0, 0, width, height);
-  bgGradient.addColorStop(0, palette.background);
-  bgGradient.addColorStop(1, palette.backgroundSoft);
-  ctx.fillStyle = bgGradient;
-  ctx.fillRect(0, 0, width, height);
-
-  for (let i = 0; i < 900; i += 1) {
-    ctx.fillStyle = `rgba(245, 236, 218, ${0.005 + Math.random() * 0.02})`;
-    const size = 1 + Math.random() * 2;
-    ctx.fillRect(Math.random() * width, Math.random() * height, size, size);
-  }
-
-  structureLines.forEach((line) => drawLine(ctx, line));
-  if (interactionTrail) drawInteractionTrail(ctx, interactionTrail);
-  logoMotifs.forEach((motif) => drawLogoMotif(ctx, motif));
-  shapes.filter((shape) => shape.layerType === 'dominant').forEach((shape) => drawShape(ctx, shape));
-  shapes.filter((shape) => shape.layerType === 'secondary').forEach((shape) => drawShape(ctx, shape));
-  brushStrokes.forEach((stroke) => drawBrushStroke(ctx, stroke));
-  textures.forEach((mark) => drawTextureMark(ctx, mark));
-  shapes.filter((shape) => shape.layerType === 'detail').forEach((shape) => drawShape(ctx, shape));
+  LAYER_ORDER.forEach((layer) => drawLayer(ctx, composition, layer, 1));
   if (composition.originMarker) drawOriginMarker(ctx, composition.originMarker);
 }
 
-export function animateBuildComposition(ctx, composition, palette) {
-  const { width, height, shapes, structureLines, brushStrokes, textures, logoMotifs, interactionTrail } = composition;
-  const totalElements = structureLines.length + brushStrokes.length + shapes.length + (interactionTrail ? 1 : 0);
-  const elementsPerFrame = Math.max(2, Math.floor(totalElements / 45));
-  const progress = { linesIndex: 0, strokesIndex: 0, shapesIndex: 0 };
+/**
+ * Draw one layer. `progress` 0..1 reveals its elements one after another, each fading in.
+ */
+export function drawLayer(ctx, composition, layer, progress = 1) {
+  if (progress <= 0) return;
+  const c = composition;
+  switch (layer) {
+    case 'ground': return drawGround(ctx, c, progress);
+    case 'fields': return eachRevealed(c.fields, progress, (f, a) => drawField(ctx, f, a));
+    case 'grids': return eachRevealed(c.grids, progress, (g, a) => drawGrid(ctx, g, a));
+    case 'circles': return eachRevealed(c.circles, progress, (s, a) => drawConcentric(ctx, s, a, c.palette));
+    case 'planes': return eachRevealed(c.planes, progress, (p, a) => drawPlane(ctx, p, a, c.palette));
+    case 'arcs': return eachRevealed(c.arcs, progress, (s, a) => drawArc(ctx, s, a, c.palette));
+    case 'lines': return eachRevealed(c.lines, progress, (l, a) => drawStraightLine(ctx, l, a, c.palette));
+    case 'gesture': return c.gesture ? drawGesture(ctx, c.gesture, progress) : undefined;
+    case 'halos': return eachRevealed(c.halos, progress, (h, a) => drawHalo(ctx, h, a, c.palette));
+    case 'zigzags': return eachRevealed(c.zigzags, progress, (z, a) => drawZigzag(ctx, z, a, c.palette));
+    case 'details': return eachRevealed(c.details, progress, (d, a) => drawDetail(ctx, d, a, c.palette));
+    case 'logo': return eachRevealed(c.logoMotifs, progress, (m, a) => drawLogoMotif(ctx, m, a));
+    case 'grain': return drawGrain(ctx, c, progress);
+    default: return undefined;
+  }
+}
+
+function eachRevealed(items, progress, draw) {
+  if (!items || !items.length) return;
+  const shown = progress * items.length;
+  for (let i = 0; i < items.length; i += 1) {
+    const fade = clamp(shown - i, 0, 1);
+    if (fade <= 0) break;
+    draw(items[i], fade);
+  }
+}
+
+/**
+ * Animate the painting being built, layer by layer.
+ * Returns a cancel function. `onDone` fires once the final frame is drawn.
+ */
+export function animateBuildComposition(ctx, composition, _palette, { duration = 2800, onDone } = {}) {
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let active = true;
+  if (reduced) {
+    renderComposition(ctx, composition);
+    if (onDone) onDone();
+    return () => { active = false; };
+  }
 
-  const drawFrame = () => {
+  const start = performance.now();
+  const slots = LAYER_ORDER.length;
+  const frame = (now) => {
     if (!active) return;
-    ctx.clearRect(0, 0, width, height);
-
-    const gradient = ctx.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, palette.background);
-    gradient.addColorStop(1, palette.backgroundSoft);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-
-    for (let i = 0; i < 320; i += 1) {
-      ctx.fillStyle = `rgba(250, 248, 243, ${0.004 + Math.random() * 0.011})`;
-      const size = 0.8 + Math.random() * 1.8;
-      ctx.fillRect(Math.random() * width, Math.random() * height, size, size);
-    }
-
-    textures.forEach((mark) => drawTextureMark(ctx, mark));
-
-    progress.linesIndex = Math.min(progress.linesIndex + elementsPerFrame, structureLines.length);
-    structureLines.slice(0, progress.linesIndex).forEach((line) => drawLine(ctx, line));
-    if (interactionTrail) drawInteractionTrail(ctx, interactionTrail);
-    logoMotifs.forEach((motif) => drawLogoMotif(ctx, motif));
-
-    if (progress.linesIndex >= structureLines.length) {
-      progress.strokesIndex = Math.min(progress.strokesIndex + elementsPerFrame, brushStrokes.length);
-      brushStrokes.slice(0, progress.strokesIndex).forEach((stroke) => drawBrushStroke(ctx, stroke));
-    }
-
-    if (progress.strokesIndex >= brushStrokes.length) {
-      progress.shapesIndex = Math.min(progress.shapesIndex + elementsPerFrame, shapes.length);
-      shapes.slice(0, progress.shapesIndex).forEach((shape) => drawShape(ctx, shape));
-    }
-
-    const isComplete = progress.linesIndex >= structureLines.length &&
-      progress.strokesIndex >= brushStrokes.length &&
-      progress.shapesIndex >= shapes.length;
-
-    if (!isComplete) {
-      requestAnimationFrame(drawFrame);
+    const t = clamp((now - start) / duration, 0, 1);
+    ctx.clearRect(0, 0, composition.width, composition.height);
+    LAYER_ORDER.forEach((layer, index) => {
+      // layers overlap: each starts a bit before the previous one ends
+      const begin = (index / slots) * 0.8;
+      const local = clamp((t - begin) / 0.28, 0, 1);
+      drawLayer(ctx, composition, layer, layer === 'ground' ? 1 : easeOut(local));
+    });
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      renderComposition(ctx, composition);
+      if (onDone) onDone();
     }
   };
-
-  drawFrame();
+  requestAnimationFrame(frame);
   return () => { active = false; };
 }
 
-function drawLine(ctx, line) {
-  const x1 = line.x1;
-  const y1 = line.y1;
-  const x2 = line.x2;
-  const y2 = line.y2;
+function easeOut(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+// ---- layers --------------------------------------------------------------
+
+function drawGround(ctx, c) {
+  const { width, height, palette } = c;
+  ctx.save();
+  ctx.clearRect(0, 0, width, height);
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, palette.background);
+  gradient.addColorStop(1, palette.backgroundSoft);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+
+  // soft vignette like aged canvas
+  const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.75);
+  vignette.addColorStop(0, 'rgba(60, 40, 20, 0)');
+  vignette.addColorStop(1, 'rgba(60, 40, 20, 0.12)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+function drawField(ctx, field, fade) {
+  ctx.save();
+  const gradient = ctx.createRadialGradient(field.x, field.y, 0, field.x, field.y, field.r);
+  gradient.addColorStop(0, addOpacity(field.color, field.alpha * fade));
+  gradient.addColorStop(0.6, addOpacity(field.color, field.alpha * 0.5 * fade));
+  gradient.addColorStop(1, addOpacity(field.color, 0));
+  ctx.fillStyle = gradient;
+  ctx.beginPath();
+  ctx.arc(field.x, field.y, field.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGrid(ctx, grid, fade) {
+  ctx.save();
+  ctx.translate(grid.x, grid.y);
+  ctx.rotate(grid.rotation);
+  ctx.globalAlpha = 0.92 * fade;
+  const w = grid.cols * grid.cell;
+  const h = grid.rows * grid.cell;
+  ctx.fillStyle = grid.gapColor;
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  for (let r = 0; r < grid.rows; r += 1) {
+    for (let col = 0; col < grid.cols; col += 1) {
+      ctx.fillStyle = grid.colors[(r + col) % 2];
+      ctx.fillRect(-w / 2 + col * grid.cell, -h / 2 + r * grid.cell, grid.cell, grid.cell);
+    }
+  }
+  ctx.globalAlpha = fade;
+  ctx.strokeStyle = 'hsl(240, 8%, 8%)';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+function drawConcentric(ctx, circle, fade, palette) {
+  ctx.save();
+  // glow halo behind the rings
+  const glow = ctx.createRadialGradient(circle.x, circle.y, circle.r * 0.8, circle.x, circle.y, circle.r * 1.7);
+  glow.addColorStop(0, addOpacity(circle.glow, 0.45 * fade));
+  glow.addColorStop(1, addOpacity(circle.glow, 0));
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(circle.x, circle.y, circle.r * 1.7, 0, Math.PI * 2);
+  ctx.fill();
+
+  const scale = 0.6 + 0.4 * fade;
+  ctx.globalAlpha = fade;
+  circle.rings.forEach((ring) => {
+    ctx.fillStyle = ring.color;
+    ctx.beginPath();
+    ctx.arc(circle.x, circle.y, ring.r * scale, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.fillStyle = circle.core;
+  ctx.beginPath();
+  ctx.arc(circle.x, circle.y, circle.r * 0.14 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (circle.outline) {
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = clamp(circle.r * 0.018, 1, 3);
+    ctx.beginPath();
+    ctx.arc(circle.x, circle.y, circle.r * scale, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Plane outline in local coordinates (shared with the SVG exporter). */
+export function planePath(plane) {
+  const s = plane.size;
+  if (plane.type === 'wedge') {
+    const half = s * plane.aspect;
+    return [[s / 2, 0], [-s / 2, -half], [-s / 2, half]];
+  }
+  if (plane.type === 'quad') {
+    const h = s * plane.aspect;
+    const k = s * plane.skew;
+    return [[-s / 2 + k, -h / 2], [s / 2 + k, -h / 2], [s / 2 - k, h / 2], [-s / 2 - k, h / 2]];
+  }
+  return null; // semicircle
+}
+
+function drawPlane(ctx, plane, fade, palette) {
+  ctx.save();
+  ctx.translate(plane.x, plane.y);
+  ctx.rotate(plane.rotation);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = plane.alpha * fade;
+  ctx.fillStyle = plane.color;
+  ctx.beginPath();
+  const pts = planePath(plane);
+  if (pts) {
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    pts.slice(1).forEach(([x, y]) => ctx.lineTo(x, y));
+    ctx.closePath();
+  } else {
+    ctx.arc(0, 0, plane.size / 2, Math.PI, 0);
+    ctx.closePath();
+  }
+  ctx.fill();
+  if (plane.outline) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawArc(ctx, arc, fade, palette) {
+  ctx.save();
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = arc.width;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.9;
+  ctx.beginPath();
+  ctx.arc(arc.x, arc.y, arc.r, arc.start, arc.start + (arc.end - arc.start) * fade);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Perpendicular offsets for parallel line copies (shared with the SVG exporter). */
+export function lineCopies(line) {
+  const dx = line.x2 - line.x1;
+  const dy = line.y2 - line.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  return Array.from({ length: line.parallel }, (_, i) => {
+    const o = (i - (line.parallel - 1) / 2) * line.spacing;
+    return { x1: line.x1 + nx * o, y1: line.y1 + ny * o, x2: line.x2 + nx * o, y2: line.y2 + ny * o };
+  });
+}
+
+function drawStraightLine(ctx, line, fade, palette) {
+  ctx.save();
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = line.width;
+  ctx.lineCap = 'butt';
+  ctx.globalAlpha = 0.92;
+  lineCopies(line).forEach((seg) => {
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x1 + (seg.x2 - seg.x1) * fade, seg.y1 + (seg.y2 - seg.y1) * fade);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+/** Smoothed gesture points (shared with flashback + SVG). */
+export function gesturePoints(gesture) {
+  return sampleCatmullRom(gesture.points, Math.max(60, gesture.points.length * 4));
+}
+
+export function offsetPolyline(points, offset) {
+  return points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(points.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: p.x - ((b.y - a.y) / len) * offset, y: p.y + ((b.x - a.x) / len) * offset };
+  });
+}
+
+function drawGesture(ctx, gesture, progress) {
+  const all = gesturePoints(gesture);
+  const count = Math.max(2, Math.floor(all.length * progress));
+  const pts = all.slice(0, count);
 
   ctx.save();
-  ctx.beginPath();
-  if (line.type === 'hard') {
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-  } else {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy) || 1;
-    const perpX = -dy / len;
-    const perpY = dx / len;
-    const offset = Math.min(28, Math.max(4, len * 0.025));
-    const cx = (x1 + x2) * 0.5 + perpX * offset;
-    const cy = (y1 + y2) * 0.5 + perpY * offset;
-    ctx.moveTo(x1, y1);
-    ctx.quadraticCurveTo(cx, cy, x2, y2);
-  }
-  ctx.lineWidth = line.width;
-  ctx.strokeStyle = line.color;
-  ctx.lineCap = line.type === 'hard' ? 'square' : 'round';
+  // colour band riding beside the line
+  const band = offsetPolyline(pts, gesture.bandOffset);
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 0.75;
+  ctx.strokeStyle = gesture.band;
+  ctx.lineWidth = gesture.bandWidth;
+  ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  band.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.stroke();
+
+  // calligraphic ink line: thick in the middle, tapering at both ends
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = gesture.color;
+  ctx.lineCap = 'round';
+  for (let i = 1; i < pts.length; i += 1) {
+    const t = i / (all.length - 1);
+    ctx.lineWidth = gesture.width * (0.25 + 0.75 * Math.sin(Math.PI * t));
+    ctx.beginPath();
+    ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+    ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHalo(ctx, halo, fade, palette) {
+  ctx.save();
+  const glow = ctx.createRadialGradient(halo.x, halo.y, halo.r * 0.6, halo.x, halo.y, halo.r * 2.6);
+  glow.addColorStop(0, addOpacity(halo.glow, 0.55 * fade));
+  glow.addColorStop(1, addOpacity(halo.glow, 0));
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(halo.x, halo.y, halo.r * 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = halo.color;
+  ctx.beginPath();
+  ctx.arc(halo.x, halo.y, halo.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Zigzag points in local coordinates (shared with the SVG exporter). */
+export function zigzagPoints(z) {
+  const pts = [];
+  for (let i = 0; i <= z.teeth; i += 1) {
+    pts.push([-z.length / 2 + (i / z.teeth) * z.length, i % 2 ? z.amplitude : -z.amplitude]);
+  }
+  return pts;
+}
+
+function drawZigzag(ctx, z, fade, palette) {
+  ctx.save();
+  ctx.translate(z.x, z.y);
+  ctx.rotate(z.rotation);
+  ctx.globalAlpha = fade;
+  ctx.strokeStyle = palette.ink;
+  ctx.lineWidth = z.width;
+  ctx.lineJoin = 'miter';
+  ctx.beginPath();
+  zigzagPoints(z).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawDetail(ctx, d, fade, palette) {
+  ctx.save();
+  ctx.translate(d.x, d.y);
+  ctx.rotate(d.rotation);
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = d.color;
+  ctx.strokeStyle = d.type === 'cross' || d.type === 'ring' ? d.color : palette.ink;
+  ctx.lineWidth = d.type === 'cross' ? Math.max(1.2, d.size * 0.25) : 1;
+  ctx.beginPath();
+  if (d.type === 'dot') {
+    ctx.arc(0, 0, d.size * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (d.type === 'square') {
+    ctx.rect(-d.size / 2, -d.size / 2, d.size, d.size);
+    ctx.fill();
+  } else if (d.type === 'cross') {
+    ctx.moveTo(-d.size, 0); ctx.lineTo(d.size, 0);
+    ctx.moveTo(0, -d.size); ctx.lineTo(0, d.size);
+    ctx.stroke();
+  } else if (d.type === 'semicircle') {
+    ctx.arc(0, 0, d.size, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.lineWidth = Math.max(1, d.size * 0.22);
+    ctx.arc(0, 0, d.size * 0.8, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLogoMotif(ctx, motif, fade) {
+  ctx.save();
+  ctx.translate(motif.x, motif.y);
+  ctx.rotate((motif.rotation * Math.PI) / 180);
+  ctx.scale(motif.scale, motif.scale);
+  ctx.globalAlpha = motif.opacity * fade;
+  ctx.fillStyle = motif.fill;
+  ctx.fill(new Path2D(motif.path));
+  ctx.restore();
+}
+
+function drawGrain(ctx, c, progress) {
+  const rng = mulberry32(c.grainSeed || 1);
+  const count = Math.round((c.width * c.height) / 1600);
+  ctx.save();
+  for (let i = 0; i < count; i += 1) {
+    const dark = rng() < 0.5;
+    const a = (0.02 + rng() * 0.05) * progress;
+    ctx.fillStyle = dark ? `rgba(40, 30, 20, ${a})` : `rgba(255, 250, 240, ${a})`;
+    const size = 0.6 + rng() * 1.6;
+    ctx.fillRect(rng() * c.width, rng() * c.height, size, size);
+  }
   ctx.restore();
 }
 
@@ -120,341 +416,3 @@ function drawOriginMarker(ctx, marker) {
   ctx.fillText(marker, 10, 18);
   ctx.restore();
 }
-
-function drawLogoMotif(ctx, motif) {
-  ctx.save();
-  ctx.translate(motif.x, motif.y);
-  ctx.rotate((motif.rotation * Math.PI) / 180);
-  ctx.scale(motif.scale, motif.scale);
-  ctx.globalAlpha = motif.opacity;
-  const path = new Path2D(motif.path);
-  ctx.fillStyle = motif.fill;
-  ctx.fill(path);
-
-  if (motif.stroke) {
-    ctx.strokeStyle = motif.stroke;
-    ctx.lineWidth = motif.strokeWidth || 2;
-    ctx.stroke(path);
-  }
-
-  ctx.restore();
-}
-
-function drawInteractionTrail(ctx, trail) {
-  if (!trail || !trail.points || trail.points.length < 3) return;
-  ctx.save();
-  // smooth trail using Catmull-Rom sampling for a less angular look
-  const sampled = sampleCatmullRom(trail.points, Math.max(24, trail.points.length * 3));
-  const p = new Path2D();
-  p.moveTo(sampled[0].x, sampled[0].y);
-  for (let i = 1; i < sampled.length - 1; i += 1) {
-    const midX = (sampled[i].x + sampled[i + 1].x) * 0.5;
-    const midY = (sampled[i].y + sampled[i + 1].y) * 0.5;
-    p.quadraticCurveTo(sampled[i].x, sampled[i].y, midX, midY);
-  }
-  p.lineTo(sampled[sampled.length - 1].x, sampled[sampled.length - 1].y);
-
-  // soft underlayer (water-stain look)
-  ctx.save();
-  ctx.filter = 'blur(4px)';
-  ctx.globalAlpha = Math.max(0.02, trail.opacity * 0.5);
-  ctx.lineWidth = Math.max(2, trail.width * 2.0);
-  ctx.strokeStyle = trail.color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(p);
-  ctx.restore();
-
-  // main thin stroke
-  ctx.globalAlpha = Math.max(0.02, trail.opacity * 0.9);
-  ctx.lineWidth = Math.max(1, trail.width);
-  ctx.strokeStyle = trail.color;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(p);
-
-  // pulses
-  ctx.fillStyle = trail.color;
-  trail.pulsePoints.forEach((point) => {
-    ctx.globalAlpha = 0.12;
-    ctx.beginPath();
-    ctx.arc(point.x, point.y, point.radius, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  ctx.restore();
-}
-
-function drawTextureMark(ctx, mark) {
-  ctx.save();
-  ctx.translate(mark.x, mark.y);
-  ctx.rotate(mark.rotation || 0);
-
-  if (mark.type === 'dot') {
-    ctx.beginPath();
-    ctx.arc(0, 0, mark.radius, 0, Math.PI * 2);
-    ctx.fillStyle = mark.color;
-    ctx.fill();
-  } else if (mark.type === 'halo') {
-    ctx.lineWidth = clamp(mark.thickness * 1.3, 1, 4);
-    ctx.strokeStyle = mark.stroke;
-    ctx.beginPath();
-    ctx.arc(0, 0, mark.radius + 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 0.4;
-    ctx.fillStyle = mark.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, mark.radius * 0.6, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (mark.type === 'square') {
-    ctx.fillStyle = mark.color;
-    ctx.fillRect(-mark.squareSize * 0.5, -mark.squareSize * 0.5, mark.squareSize, mark.squareSize);
-    ctx.strokeStyle = mark.stroke;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-mark.squareSize * 0.5, -mark.squareSize * 0.5, mark.squareSize, mark.squareSize);
-  } else {
-    ctx.lineWidth = mark.thickness;
-    ctx.strokeStyle = mark.stroke;
-    ctx.beginPath();
-    ctx.moveTo(-mark.length * 0.5, 0);
-    ctx.lineTo(mark.length * 0.5, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-mark.length * 0.4, -mark.thickness * 0.4);
-    ctx.lineTo(-mark.length * 0.2, mark.thickness * 0.6);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawShape(ctx, shape) {
-  ctx.save();
-  ctx.translate(shape.x, shape.y);
-  ctx.rotate(shape.rotation || 0);
-  ctx.globalAlpha = shape.opacity;
-
-  if (shape.type === 'circle') {
-    ctx.beginPath();
-    ctx.arc(0, 0, shape.size * 0.5, 0, Math.PI * 2);
-    ctx.fillStyle = shape.color;
-    ctx.fill();
-    ctx.strokeStyle = adjustHsl(shape.color, -18, -16);
-    ctx.lineWidth = clamp(shape.size * 0.03, 1, 5);
-    ctx.stroke();
-  } else if (shape.type === 'rectangle') {
-    ctx.fillStyle = shape.color;
-    ctx.fillRect(-shape.size * 0.5, -shape.size * 0.35, shape.size, shape.size * 0.7);
-    ctx.strokeStyle = adjustHsl(shape.color, -18, -16);
-    ctx.lineWidth = clamp(shape.size * 0.03, 1, 5);
-    ctx.strokeRect(-shape.size * 0.5, -shape.size * 0.35, shape.size, shape.size * 0.7);
-  } else if (shape.type === 'triangle') {
-    ctx.beginPath();
-    ctx.moveTo(0, -shape.size * 0.55);
-    ctx.lineTo(shape.size * 0.55, shape.size * 0.55);
-    ctx.lineTo(-shape.size * 0.55, shape.size * 0.55);
-    ctx.closePath();
-    ctx.fillStyle = shape.color;
-    ctx.fill();
-    ctx.strokeStyle = adjustHsl(shape.color, -18, -16);
-    ctx.lineWidth = clamp(shape.size * 0.03, 1, 5);
-    ctx.stroke();
-  } else if (shape.type === 'line') {
-    ctx.strokeStyle = shape.color;
-    ctx.lineWidth = clamp(shape.size * 0.08, 2, 10);
-    const controlY = -shape.size * 0.12 * (Math.sin(shape.rotation) || 1);
-    ctx.beginPath();
-    ctx.moveTo(-shape.size * 0.5, 0);
-    ctx.quadraticCurveTo(0, controlY, shape.size * 0.5, 0);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-  } else if (shape.type === 'explosion') {
-    ctx.strokeStyle = shape.color;
-    ctx.lineWidth = clamp(shape.size * 0.04, 1, 8);
-    const steps = 8 + Math.round(shape.size / 40);
-    for (let i = 0; i < steps; i += 1) {
-      const angle = (Math.PI * 2 * i) / steps;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(angle) * shape.size * 0.6, Math.sin(angle) * shape.size * 0.6);
-      ctx.stroke();
-    }
-  } else if (shape.type === 'dot') {
-    ctx.beginPath();
-    ctx.arc(0, 0, shape.size * 0.18, 0, Math.PI * 2);
-    ctx.fillStyle = shape.color;
-    ctx.fill();
-    ctx.strokeStyle = adjustHsl(shape.color, -20, -18);
-    ctx.lineWidth = clamp(shape.size * 0.04, 0.8, 2.5);
-    ctx.stroke();
-  }
-
-  if (shape.stroke) {
-    ctx.strokeStyle = shape.stroke;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawBrushStroke(ctx, stroke) {
-  if (stroke.type === 'mousePath' || stroke.type === 'artist' || stroke.type === 'subtle') {
-    if (!stroke.points || stroke.points.length < 2) return;
-    ctx.save();
-    const rawPoints = stroke.points;
-    // sample a smooth Catmull-Rom spline for organic strokes
-    const points = sampleCatmullRom(rawPoints, Math.max(24, rawPoints.length * 3));
-    // prepare cumulative distances for tapering
-    const distances = [0];
-    for (let i = 1; i < points.length; i += 1) {
-      const dx = points[i].x - points[i - 1].x;
-      const dy = points[i].y - points[i - 1].y;
-      distances.push(distances[i - 1] + Math.hypot(dx, dy));
-    }
-    const total = distances[distances.length - 1] || 1;
-
-    if (stroke.type === 'subtle') {
-      // thin, watery replica of the mouse movement
-      const p = new Path2D();
-      p.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length - 1; i += 1) {
-        const midX = (points[i].x + points[i + 1].x) * 0.5;
-        const midY = (points[i].y + points[i + 1].y) * 0.5;
-        p.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
-      }
-      p.lineTo(points[points.length - 1].x, points[points.length - 1].y);
-
-      // watery blur underlayer
-      ctx.save();
-      ctx.filter = 'blur(6px)';
-      ctx.globalAlpha = Math.max(0.01, stroke.opacity * 0.6);
-      ctx.lineWidth = Math.max(1, stroke.thickness * 1.6);
-      ctx.strokeStyle = stroke.color;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke(p);
-      ctx.restore();
-
-      // subtle main line
-      ctx.globalAlpha = stroke.opacity;
-      ctx.lineWidth = Math.max(0.6, stroke.thickness * 0.6);
-      ctx.strokeStyle = stroke.color;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke(p);
-
-      ctx.restore();
-      return;
-    }
-
-    // artist or mousePath: more painterly
-    ctx.fillStyle = stroke.color;
-    ctx.globalAlpha = Math.min(1, stroke.opacity * (stroke.type === 'artist' ? 1.06 : 0.98));
-    ctx.shadowBlur = stroke.type === 'artist' ? Math.min(28, stroke.thickness * 0.42) : Math.min(18, stroke.thickness * 0.28);
-    ctx.shadowColor = 'rgba(18,18,18,0.08)';
-
-    for (let i = 0; i < points.length; i += 1) {
-      const t = distances[i] / total;
-      const taper = 0.25 + 0.75 * Math.pow(Math.sin(Math.PI * t), 1.2);
-      const localDist = i === 0 ? (distances[1] || 1) : (distances[i] - distances[i - 1]) || 1;
-      const rBase = stroke.thickness * (stroke.type === 'artist' ? 0.6 : 0.5) * taper;
-      const r = Math.max(1, Math.min(rBase, Math.max(1, localDist * 1.6)));
-      ctx.beginPath();
-      ctx.arc(points[i].x, points[i].y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const p = new Path2D();
-    p.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length - 1; i += 1) {
-      const midX = (points[i].x + points[i + 1].x) * 0.5;
-      const midY = (points[i].y + points[i + 1].y) * 0.5;
-      p.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
-    }
-    p.lineTo(points[points.length - 1].x, points[points.length - 1].y);
-
-    ctx.lineWidth = Math.max(3, stroke.thickness * (stroke.type === 'artist' ? 0.68 : 0.62));
-    ctx.strokeStyle = stroke.color;
-    ctx.globalAlpha = Math.min(1, stroke.opacity * (stroke.type === 'artist' ? 1.0 : 0.96));
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke(p);
-
-    // highlight
-    ctx.lineWidth = Math.max(2, stroke.thickness * 0.36);
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.globalAlpha = Math.min(1, stroke.opacity * 0.36);
-    ctx.stroke(p);
-
-    ctx.restore();
-    return;
-  }
-
-  ctx.save();
-  ctx.translate(stroke.x, stroke.y);
-  ctx.rotate(stroke.angle);
-  ctx.strokeStyle = stroke.color || 'rgb(18, 18, 22)';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.shadowBlur = stroke.thickness * 0.35;
-  ctx.shadowColor = 'rgba(10, 10, 10, 0.14)';
-
-  // For other synthetic stroke types, build Path2D then render a soft underlayer + main stroke
-  let p = new Path2D();
-  if (stroke.type === 'broad') {
-    p.moveTo(-stroke.length * 0.5, 0);
-    p.quadraticCurveTo(0, stroke.length * stroke.curve * 0.9, stroke.length * 0.5, 0);
-  } else if (stroke.type === 'arc') {
-    // approximate arc with Path2D arc
-    p.arc(0, 0, stroke.length * 0.38, -Math.PI / 2, Math.PI / 2, stroke.detail > 0.5);
-  } else if (stroke.type === 'swirl') {
-    const loops = 2 + Math.round(stroke.detail * 4);
-    for (let i = 0; i <= 120; i += 1) {
-      const t = (i / 120) * Math.PI * loops;
-      const radius = stroke.length * 0.15 + (i / 120) * stroke.length * 0.38;
-      const x = Math.cos(t) * radius;
-      const y = Math.sin(t) * radius * (1 - stroke.spread * 0.8);
-      if (i === 0) p.moveTo(x, y);
-      else p.lineTo(x + (Math.random() - 0.5) * stroke.wobble * 2, y);
-    }
-  } else if (stroke.type === 'split') {
-    p.moveTo(-stroke.length * 0.5, -stroke.thickness * 0.2);
-    p.quadraticCurveTo(0, stroke.length * (stroke.curve + 0.12), stroke.length * 0.5, -stroke.thickness * 0.2);
-    p.moveTo(-stroke.length * 0.5, stroke.thickness * 0.2);
-    p.quadraticCurveTo(0, stroke.length * (stroke.curve - 0.12), stroke.length * 0.5, stroke.thickness * 0.2);
-  } else if (stroke.type === 'splash') {
-    const segments = 10 + Math.round(stroke.detail * 12);
-    for (let i = 0; i < segments; i += 1) {
-      const start = -stroke.length * 0.45 + (i / segments) * stroke.length * 0.92;
-      const drift = (Math.random() - 0.5) * stroke.length * 0.06;
-      p.moveTo(start, drift);
-      p.lineTo(start + stroke.length * 0.09, drift + (Math.random() - 0.5) * stroke.length * 0.05);
-    }
-  }
-
-  // render soft underlayer
-  ctx.save();
-  ctx.filter = 'blur(2px)';
-  ctx.globalAlpha = 0.12; // reduce synthetic underlayer prominence
-  ctx.lineWidth = stroke.thickness * 1.4;
-  ctx.strokeStyle = stroke.color || 'rgb(18,18,22)';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(p);
-  ctx.restore();
-
-  // render main stroke with slightly reduced opacity so mousePath stands out
-  ctx.save();
-  ctx.globalAlpha = Math.min(0.96, (stroke.opacity || 1) * 0.9);
-  ctx.lineWidth = stroke.thickness;
-  ctx.strokeStyle = stroke.color || 'rgb(18,18,22)';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.stroke(p);
-  ctx.restore();
-
-  ctx.restore();
-}
-
