@@ -9,6 +9,11 @@ import {
   safeStorageRemove
 } from './transmediaStorage.js';
 import { CISNES_OPTIONS, computeCisnesProfile } from './cisnesProfile.js';
+import { startBubbleParticles } from './bubbleParticles.js';
+
+// Particles sit behind the A5 layer: the sheet is opaque and must stay clean for the
+// physical overlay, so the particles show around it and across the rest of the page.
+startBubbleParticles();
 
 const SHEET_URL = new URL('./img/PARALELO_BETA06_A5_CAPA_A_MONITOR.png', import.meta.url).href;
 const SLOT = getExperienceById('cisnes').slot;

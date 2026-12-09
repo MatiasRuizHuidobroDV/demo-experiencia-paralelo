@@ -2,6 +2,7 @@
 // Saves the "papilla" experience's data and returns to the carousel.
 import { getExperienceById } from './experiences.js';
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
+import { startBubbleParticles } from './bubbleParticles.js';
 
 const VIDEO_URL = new URL('./video/experiencia2.mp4', import.meta.url).href;
 const EXPERIENCIA_SLOT = getExperienceById('papilla').slot;
@@ -26,6 +27,9 @@ if (bgVideo) {
     bgVideo.play().catch(() => {});
   });
 }
+
+// ---- particles (above the background video, below the review card) -------
+startBubbleParticles({ zIndex: 1 });
 
 // ---- keystroke capture ---------------------------------------------------
 function handleKeyDown(event) {

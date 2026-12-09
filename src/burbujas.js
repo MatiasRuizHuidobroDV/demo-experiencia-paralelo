@@ -4,6 +4,7 @@
 import { initAudio, showAudio, playAudio, saveAudioState, loadAudioState, seekAudio } from './audioControl.js';
 import { getExperienceById } from './experiences.js';
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
+import { startBubbleParticles } from './bubbleParticles.js';
 
 const AUDIO_URL = new URL('./audio/PROPUESTA DE AUDIO 1.mp3', import.meta.url).href;
 
@@ -418,6 +419,7 @@ window.addEventListener('resize', () => {
 });
 
 restoreAudioState();
+startBubbleParticles();
 measure();
 renderQuestion(currentIndex);
 requestAnimationFrame((now) => {

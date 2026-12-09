@@ -128,7 +128,8 @@
   }
 
   /* ---- Burbujas quiz (T7) ----------------------------------------------- */
-  /* Flat #141414 with no flashlight, particles, grain or hidden cursor.
+  /* Flat #141414 with the carousel particles (bubbleParticles.js canvas behind
+     the quiz), no flashlight, grain or hidden cursor.
      JS sets --bubble-d (the bubble diameter, 154 px at 1920 wide) and the
      bubble positions. Every size below is a fraction of --bubble-d, so the
      design scales with the viewport. */
@@ -143,7 +144,16 @@
     --bubble-d: min(8.02vw, 14.26vh);
     position: fixed;
     inset: 0;
+    z-index: 1;
     overflow: hidden;
+  }
+
+  /* Particle layer: full screen, behind the quiz, never takes clicks. */
+  .bubble-particles {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
   }
 
   /* Question block: centred near the top (12–17 % of height). It is also a

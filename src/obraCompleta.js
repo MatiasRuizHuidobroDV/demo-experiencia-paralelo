@@ -10,6 +10,10 @@ import { classifyKey } from './captureService.js';
 import { blendProfiles } from './cisnesProfile.js';
 import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
+import { startBubbleParticles } from './bubbleParticles.js';
+
+// Particles sit behind the page: the artwork panel and the card are opaque and stay clean.
+startBubbleParticles();
 import {
   clearExperienciaData,
   clearAllTransmediaData,
