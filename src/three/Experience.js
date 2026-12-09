@@ -8,8 +8,9 @@ export class Experience {
     this.sceneManager = new SceneManager(container);
     this.carousel = new Carousel3D(experiences);
     this.particles = new ParticleSystem({
-      count: 250,
-      spread: 8,
+      count: 400,
+      halfWidth: 12,
+      halfHeight: 7,
     });
     this._started = false;
   }

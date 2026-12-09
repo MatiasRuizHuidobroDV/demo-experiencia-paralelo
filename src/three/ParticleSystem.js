@@ -1,111 +1,171 @@
 import * as THREE from 'three';
 
+// Soft glowing particles with individual lifetimes. Each particle fades in,
+// drifts across most of the visible screen, fades out, and respawns elsewhere.
 export class ParticleSystem {
-  // 250 additive particles, drifting with sine-wave motion, brand colors (carousel_specification.ssd)
-  constructor({ count = 250, spread = 6, colors = ['#00adc8', '#f49dd3', '#e7503b'] } = {}) {
+  constructor({
+    count = 400,
+    halfWidth = 12,
+    halfHeight = 7,
+    depth = -1,
+    minLife = 6,
+    maxLife = 14,
+    speed = 0.35,
+    colors = ['#00adc8', '#f49dd3', '#e7503b'],
+  } = {}) {
     this.group = new THREE.Group();
     this.count = count;
-    this.spread = spread;
+    this.halfWidth = halfWidth;
+    this.halfHeight = halfHeight;
+    this.depth = depth;
+    this.minLife = minLife;
+    this.maxLife = maxLife;
+    this.speed = speed;
     this.colors = colors;
-    this.particles = null;
-    this.velocities = [];
-    this._basePositions = [];
+    this.points = null;
+    this._state = [];
+    this._time = 0;
+  }
+
+  _spawn(i, randomAge) {
+    const s = this._state[i];
+    const p = this.points.geometry.attributes.position.array;
+    const i3 = i * 3;
+    p[i3] = (Math.random() * 2 - 1) * this.halfWidth;
+    p[i3 + 1] = (Math.random() * 2 - 1) * this.halfHeight;
+    p[i3 + 2] = this.depth + (Math.random() - 0.5) * 2;
+
+    const angle = Math.random() * Math.PI * 2;
+    const v = this.speed * (0.5 + Math.random() * 0.8);
+    s.vx = Math.cos(angle) * v;
+    s.vy = Math.sin(angle) * v;
+    s.life = this.minLife + Math.random() * (this.maxLife - this.minLife);
+    s.age = randomAge ? Math.random() * s.life : 0;
+    s.phase = Math.random() * Math.PI * 2;
   }
 
   addToScene(scene) {
     const geometry = new THREE.BufferGeometry();
     const positions = new Float32Array(this.count * 3);
     const sizes = new Float32Array(this.count);
+    const alphas = new Float32Array(this.count);
     const colorArray = new Float32Array(this.count * 3);
 
     for (let i = 0; i < this.count; i++) {
-      const i3 = i * 3;
-      positions[i3] = (Math.random() - 0.5) * this.spread;
-      positions[i3 + 1] = (Math.random() - 0.5) * this.spread * 0.6;
-      positions[i3 + 2] = (Math.random() - 0.5) * this.spread * 0.5 - 1;
-
-      this._basePositions.push({
-        x: positions[i3],
-        y: positions[i3 + 1],
-        z: positions[i3 + 2],
-      });
-
-      this.velocities.push({
-        x: (Math.random() - 0.5) * 0.02,
-        y: (Math.random() - 0.5) * 0.01,
-        z: (Math.random() - 0.5) * 0.02,
-      });
-
-      sizes[i] = 0.02 + Math.random() * 0.06;
-
+      sizes[i] = 0.12 + Math.random() * 0.22;
       const color = new THREE.Color(this.colors[i % this.colors.length]);
-      colorArray[i3] = color.r;
-      colorArray[i3 + 1] = color.g;
-      colorArray[i3 + 2] = color.b;
+      colorArray[i * 3] = color.r;
+      colorArray[i * 3 + 1] = color.g;
+      colorArray[i * 3 + 2] = color.b;
+      this._state.push({});
     }
 
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
-    geometry.setAttribute('color', new THREE.BufferAttribute(colorArray, 3));
+    geometry.setAttribute('alpha', new THREE.BufferAttribute(alphas, 1));
+    geometry.setAttribute('particleColor', new THREE.BufferAttribute(colorArray, 3));
 
-    const material = new THREE.PointsMaterial({
-      size: 0.04,
-      vertexColors: true,
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uScale: { value: 1 },
+        uOpacity: { value: 0.9 },
+      },
+      vertexShader: /* glsl */ `
+        attribute float size;
+        attribute float alpha;
+        attribute vec3 particleColor;
+        uniform float uScale;
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          vAlpha = alpha;
+          vColor = particleColor;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = size * uScale / -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          float glow = smoothstep(0.5, 0.0, d);
+          gl_FragColor = vec4(vColor, glow * vAlpha * uOpacity);
+        }
+      `,
       transparent: true,
-      opacity: 0.5,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      sizeAttenuation: true,
     });
 
-    this.particles = new THREE.Points(geometry, material);
-    this.group.add(this.particles);
+    this.points = new THREE.Points(geometry, material);
+    this.group.add(this.points);
     scene.add(this.group);
+
+    for (let i = 0; i < this.count; i++) this._spawn(i, true);
+    geometry.attributes.position.needsUpdate = true;
   }
 
   removeFromScene(scene) {
     scene.remove(this.group);
-    if (this.particles) {
-      this.particles.geometry.dispose();
-      this.particles.material.dispose();
+    if (this.points) {
+      this.points.geometry.dispose();
+      this.points.material.dispose();
     }
-    this.particles = null;
+    this.points = null;
   }
 
   update(delta, elapsed) {
-    if (!this.particles) return;
+    if (!this.points) return;
 
-    const positions = this.particles.geometry.attributes.position.array;
+    const dt = Math.min(delta, 1 / 30);
+    this._time += dt;
+
+    // Keep point size in screen pixels: three.js uses height/2 as the scale factor.
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.points.material.uniforms.uScale.value = (window.innerHeight * pixelRatio) / 2;
+
+    const geometry = this.points.geometry;
+    const positions = geometry.attributes.position.array;
+    const alphas = geometry.attributes.alpha.array;
 
     for (let i = 0; i < this.count; i++) {
-      const i3 = i * 3;
-      positions[i3] += this.velocities[i].x + Math.sin(elapsed * 0.1 + i) * 0.002;
-      positions[i3 + 1] += this.velocities[i].y + Math.sin(elapsed * 0.08 + i * 0.7) * 0.001;
-      positions[i3 + 2] += this.velocities[i].z + Math.cos(elapsed * 0.12 + i * 1.3) * 0.002;
+      const s = this._state[i];
+      s.age += dt;
+      if (s.age >= s.life) {
+        this._spawn(i, false);
+      }
 
-      if (Math.abs(positions[i3] - this._basePositions[i].x) > this.spread * 0.5) {
-        positions[i3] = this._basePositions[i].x;
-      }
-      if (Math.abs(positions[i3 + 1] - this._basePositions[i].y) > this.spread * 0.3) {
-        positions[i3 + 1] = this._basePositions[i].y;
-      }
-      if (Math.abs(positions[i3 + 2] - this._basePositions[i].z) > this.spread * 0.25) {
-        positions[i3 + 2] = this._basePositions[i].z;
-      }
+      const i3 = i * 3;
+      const wobble = Math.sin(this._time * 0.6 + s.phase) * 0.12;
+      positions[i3] += (s.vx + wobble * 0.5) * dt;
+      positions[i3 + 1] += (s.vy + wobble) * dt;
+
+      // Wrap around the visible area so particles keep crossing the screen.
+      if (positions[i3] > this.halfWidth) positions[i3] = -this.halfWidth;
+      else if (positions[i3] < -this.halfWidth) positions[i3] = this.halfWidth;
+      if (positions[i3 + 1] > this.halfHeight) positions[i3 + 1] = -this.halfHeight;
+      else if (positions[i3 + 1] < -this.halfHeight) positions[i3 + 1] = this.halfHeight;
+
+      // Smooth fade in and out over each particle's life.
+      const t = s.age / s.life;
+      alphas[i] = Math.sin(Math.PI * Math.min(Math.max(t, 0), 1));
     }
 
-    this.particles.geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.position.needsUpdate = true;
+    geometry.attributes.alpha.needsUpdate = true;
 
-    this.particles.material.opacity = 0.35 + Math.sin(elapsed * 0.05) * 0.15;
+    this.points.material.uniforms.uOpacity.value = 0.75 + Math.sin(elapsed * 0.05) * 0.2;
   }
 
   destroy() {
-    if (this.particles) {
-      this.particles.geometry.dispose();
-      this.particles.material.dispose();
+    if (this.points) {
+      this.points.geometry.dispose();
+      this.points.material.dispose();
     }
-    this.particles = null;
-    this.velocities = [];
-    this._basePositions = [];
+    this.points = null;
+    this._state = [];
   }
 }
