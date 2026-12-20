@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mulberry32 } from './behaviorAnalysis.js';
 import { progress, plastic, paint, makeFader } from './cajaParts.js';
 
+const OPEN_LABEL = 'Abre este compartimiento';
 const FLOOR = 45.2; // top compartment floor
 const MINI_RISE = 100;
 const MINT_OPEN = new THREE.Vector3(-77, 190, 11);
@@ -163,6 +164,7 @@ export function animatePapilla({ box, lid }, base, cap) {
     end: SEE_BOTH[1],
     ambient: true, // the scent keeps moving after the sequence is over
     labels: [
+      { text: OPEN_LABEL, anchor: lid, at: LID_UP[0], until: LID_GONE[1] },
       { text: 'Para oler', at: MINT_LID[1], anchor: new THREE.Vector3(MINT_OPEN.x, 150, MINT_OPEN.z) },
       { text: 'Para saborear', at: BLUE_LID[1], anchor: new THREE.Vector3(BLUE_OPEN.x, 128, BLUE_OPEN.z) }
     ],

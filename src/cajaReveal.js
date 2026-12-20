@@ -46,6 +46,8 @@ const LID_UP = [2.6, 3.8];
 const LID_AWAY = [3.5, 4.5];
 const RISE = [4.6, 6.6];
 
+const OPEN_LABEL = 'Abre este compartimiento';
+
 async function buildBox(withMiniBoxes) {
   const loader = new GLTFLoader();
   const urls = [MODELS.body, MODELS.lid, MODELS.side, MODELS.drawer];
@@ -129,6 +131,8 @@ function animateEnd({ lid, ends }, side) {
 
   return {
     end: slideOut[1],
+    // Follows the panel as it rises, and goes once it has stopped.
+    labels: [{ text: OPEN_LABEL, anchor: panel, offset: new THREE.Vector3(0, 60, 0), at: RISE[0], until: RISE[1] }],
     update(time) {
       const lidUp = progress(time, LID_UP);
       const rise = progress(time, RISE);
@@ -219,12 +223,13 @@ export function showCajaReveal({ side = 'right' } = {}) {
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let elapsed = reducedMotion ? end : 0;
 
-      const tags = labels.map(({ text, anchor, at }) => {
+      // An anchor is a box-local point, or a 3D object that moves (its world position is used).
+      const tags = labels.map(({ text, anchor, offset, at, until = Infinity }) => {
         const element = document.createElement('p');
         element.className = 'caja-reveal-label';
         element.textContent = text;
         overlay.append(element);
-        return { element, anchor, at };
+        return { element, anchor, offset, at, until };
       });
       const point = new THREE.Vector3();
 
@@ -244,11 +249,14 @@ export function showCajaReveal({ side = 'right' } = {}) {
         );
         camera.lookAt(targetX, targetY, targetZ);
         renderer.render(scene, camera);
-        tags.forEach(({ element, anchor, at }) => {
-          point.copy(anchor).add(parts.box.position).project(camera);
+        tags.forEach(({ element, anchor, offset, at, until }) => {
+          if (anchor.isObject3D) anchor.getWorldPosition(point);
+          else point.copy(anchor).add(parts.box.position);
+          if (offset) point.add(offset);
+          point.project(camera);
           element.style.left = `${(point.x + 1) * 50}%`;
           element.style.top = `${(1 - point.y) * 50}%`;
-          element.classList.toggle('is-shown', elapsed >= at);
+          element.classList.toggle('is-shown', elapsed >= at && elapsed < until);
         });
       };
 
