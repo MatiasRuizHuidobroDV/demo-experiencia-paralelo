@@ -10,6 +10,7 @@ import {
 } from './transmediaStorage.js';
 import { CISNES_OPTIONS, computeCisnesProfile } from './cisnesProfile.js';
 import { startBubbleParticles } from './bubbleParticles.js';
+import { showCajaReveal } from './cajaReveal.js';
 
 // Particles sit behind the A5 layer: the sheet is opaque and must stay clean for the
 // physical overlay, so the particles show around it and across the rest of the page.
@@ -93,7 +94,7 @@ $('resetSizeBtn').addEventListener('click', () => {
 slider.addEventListener('input', () => setScale(Number(slider.value)));
 
 document.addEventListener('keydown', (event) => {
-  if (view.classList.contains('hidden') || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (view.inert || view.classList.contains('hidden') || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key.toLowerCase() === 'c') toggleCalibration();
   else if (event.key === 'Escape') toggleCalibration(false);
 });
@@ -108,6 +109,13 @@ fullscreenBtn.addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', () => {
   fullscreenBtn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
+});
+
+// ---- box reveal ----------------------------------------------------------
+// The sheet the visitor needs is in the box's red drawer: show that first.
+view.inert = true;
+showCajaReveal({ side: 'left' }).then(() => {
+  view.inert = false;
 });
 
 // ---- steps ---------------------------------------------------------------

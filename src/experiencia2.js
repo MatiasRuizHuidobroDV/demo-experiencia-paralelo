@@ -3,6 +3,7 @@
 import { getExperienceById } from './experiences.js';
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
 import { startBubbleParticles } from './bubbleParticles.js';
+import { showCajaReveal } from './cajaReveal.js';
 
 const VIDEO_URL = new URL('./video/experiencia2.mp4', import.meta.url).href;
 const EXPERIENCIA_SLOT = getExperienceById('papilla').slot;
@@ -39,7 +40,14 @@ function handleKeyDown(event) {
   });
 }
 
-document.addEventListener('keydown', handleKeyDown);
+// The 3D box comes first. Keys pressed on it are not part of the visitor's review,
+// so capture starts only once it is closed.
+const card = reviewInput.closest('.relative');
+card.inert = true;
+showCajaReveal({ side: 'top' }).then(() => {
+  card.inert = false;
+  document.addEventListener('keydown', handleKeyDown);
+});
 
 // ---- char count ----------------------------------------------------------
 reviewInput.addEventListener('input', () => {
