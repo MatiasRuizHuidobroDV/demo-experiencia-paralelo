@@ -41,19 +41,6 @@
         spellcheck="false"
       />
       <span class="sr-only">Ingresa tu contraseña</span>
-      <label class="password-volume" for="passwordScreenVolume">
-        <span class="password-volume-label">Volumen</span>
-        <input
-          id="passwordScreenVolume"
-          class="password-volume-slider"
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value="0.5"
-          aria-label="Volumen del audio"
-        />
-      </label>
     </div>
 
     <!-- PrepareSensesScreen — transitional state after intro video (Noir-Immersive).
@@ -164,8 +151,10 @@
       </main>
     </div>
 
+    <script type="module" src="/src/volumeControl.js"></script>
     <script type="module" src="/src/main.js"></script>
     <script type="module" src="/src/cursorLight.js"></script>
+    <script type="module" src="/src/fullscreenOnClick.js"></script>
   </body>
 </html>
 

@@ -21,6 +21,8 @@ const BURST_MS = 180;
 const RECAP_PACE = 0.6;
 // the painting is fully built at this fraction of the transformation chapter; the rest holds it
 const ART_DONE = 0.9;
+// the spoken narration in Podcast.wav ends at 1:14; the music after it is not part of the flashback
+const NARRATION_SPOKEN_MS = 74000;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
@@ -43,7 +45,8 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   const statsEl = overlay.querySelector('.flashback-stats');
   const skipBtn = overlay.querySelector('.flashback-skip');
   const audioBtn = overlay.querySelector('.flashback-audio');
-  const narrationTotalMs = narration ? await narrationDurationMs(narration) : null;
+  const fileMs = narration ? await narrationDurationMs(narration) : null;
+  const narrationTotalMs = fileMs ? Math.min(fileMs, NARRATION_SPOKEN_MS) : null;
   const ctx = canvas.getContext('2d');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -565,11 +568,13 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     };
 
     // The timeline starts only once the narration is actually playing, so the two stay in sync.
+    // With narration, the audio's own clock drives the chapters, so they cannot drift from it.
+    const clock = () => (narration ? narration.currentTime * 1000 : performance.now());
     const begin = () => {
       if (started || finished) return;
       started = true;
       if (audioBtn) audioBtn.classList.add('hidden');
-      chapterStart = performance.now();
+      chapterStart = clock();
       startChapter(chapters[0]);
       raf = requestAnimationFrame(frame);
     };
@@ -588,7 +593,8 @@ export async function playFlashback({ overlay, data, sources, features, profile,
       if (finished) return;
       const chapter = chapters[index];
       const duration = chapter.duration;
-      const t = clamp((now - chapterStart) / duration, 0, 1);
+      const nowMs = clock();
+      const t = clamp((nowMs - chapterStart) / duration, 0, 1);
 
       ctx.fillStyle = BG;
       ctx.fillRect(0, 0, vw, vh);
@@ -610,8 +616,13 @@ export async function playFlashback({ overlay, data, sources, features, profile,
           finish(false);
           return;
         }
-        chapterStart = now;
+        chapterStart = nowMs;
         startChapter(chapters[index]);
+      }
+      // spoken narration over (or cut short): the painting is complete, end the flashback
+      if (narrationTotalMs && (narration.ended || nowMs >= narrationTotalMs)) {
+        finish(false);
+        return;
       }
       raf = requestAnimationFrame(frame);
     };

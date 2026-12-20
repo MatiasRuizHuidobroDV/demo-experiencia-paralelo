@@ -11,7 +11,7 @@ import { blendProfiles, cisnesSteer, NEUTRAL_STEER } from './cisnesProfile.js';
 import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import { startBubbleParticles } from './bubbleParticles.js';
-import narrationUrl from './sound/narracion_puno_paralelo.mp3?url';
+import narrationUrl from './sound/Podcast.wav?url';
 
 // Particles sit behind the page: the artwork panel and the card are opaque and stay clean.
 startBubbleParticles();

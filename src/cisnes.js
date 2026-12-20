@@ -102,17 +102,6 @@ document.addEventListener('keydown', (event) => {
   else if (event.key === 'Escape') toggleCalibration(false);
 });
 
-const fullscreenBtn = $('fullscreenBtn');
-if (!document.fullscreenEnabled) fullscreenBtn.classList.add('hidden');
-fullscreenBtn.addEventListener('click', () => {
-  const request = document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
-  request.catch((error) => console.warn('Fullscreen unavailable:', error));
-});
-document.addEventListener('fullscreenchange', () => {
-  fullscreenBtn.textContent = document.fullscreenElement ? 'Salir de pantalla completa' : 'Pantalla completa';
-});
 
 // ---- box reveal ----------------------------------------------------------
 // The sheet the visitor needs is in the box's red drawer: show that first.
@@ -142,6 +131,7 @@ for (const option of CISNES_OPTIONS) {
   input.type = 'checkbox';
   input.name = 'seen';
   input.value = option.id;
+  input.setAttribute('aria-label', option.label); // keeps the option named for screen readers
 
   const picture = document.createElement('img');
   picture.className = 'cisnes-option-image';
@@ -149,10 +139,7 @@ for (const option of CISNES_OPTIONS) {
   picture.alt = '';
   picture.draggable = false;
 
-  const text = document.createElement('span');
-  text.textContent = option.label;
-
-  label.append(input, picture, text);
+  label.append(input, picture);
   optionList.append(label);
 }
 

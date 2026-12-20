@@ -56,14 +56,15 @@ const MORSE_SOUND_URL = new URL('./sound/MorseParalelo.wav', import.meta.url).hr
 let morseAudio = null;
 let morseGestureArmed = false;
 let morsePlaying = false; // true from 'playing' until pause/ended/error; not `paused`, which a blocked play() can leave unreliable
-let morseVolume = 0.5; // 0..1, starts at half; set by the volume slider; kept across shows
+// Base level of the morse loop. The page-wide volume control (volumeControl.js) scales it.
+const MORSE_VOLUME = 0.5;
 
 function getMorseAudio() {
   if (!morseAudio && typeof Audio === 'function') {
     morseAudio = new Audio(MORSE_SOUND_URL);
     morseAudio.loop = true;
     morseAudio.preload = 'auto';
-    morseAudio.volume = morseVolume;
+    morseAudio.volume = MORSE_VOLUME;
     // once it is audibly playing, no more retries are needed
     morseAudio.addEventListener('playing', () => {
       morsePlaying = true;
@@ -74,25 +75,6 @@ function getMorseAudio() {
     });
   }
   return morseAudio;
-}
-
-function setMorseVolume(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return;
-  morseVolume = Math.min(1, Math.max(0, n));
-  if (morseAudio) morseAudio.volume = morseVolume;
-}
-
-// Bind the volume slider inside the screen once (it lives in the static markup).
-const boundVolumeSliders = new WeakSet();
-function bindVolumeSlider(screen) {
-  const slider = screen && typeof screen.querySelector === 'function'
-    ? screen.querySelector('#passwordScreenVolume')
-    : null;
-  if (!slider || boundVolumeSliders.has(slider)) return;
-  boundVolumeSliders.add(slider);
-  slider.value = String(morseVolume);
-  slider.addEventListener('input', () => setMorseVolume(slider.value));
 }
 
 // Autoplay policies may block the loop until the visitor interacts with the page,
@@ -178,7 +160,7 @@ function bindMorseCue(screen) {
     box.appendChild(el);
     return el;
   });
-  screen.insertBefore(box, screen.querySelector('.password-volume') || null);
+  screen.appendChild(box);
 }
 
 function setCueLit(index) {
@@ -481,7 +463,6 @@ export function showPasswordScreen(options = {}) {
     active = { screen, input, onSuccess, onCancel, resolve, settled: false, fadeMs, trigger };
 
     attachListeners(screen, input);
-    bindVolumeSlider(screen);
     bindMorseCue(screen);
     if (input) { input.value = ''; clearFeedback(input); }
 

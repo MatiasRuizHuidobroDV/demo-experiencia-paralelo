@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Background music — "lanterns_after_dark.mp3", looped across every page of
+// Background music — "backgroundmusic.mp3", looped across every page of
 // the experience once the password screen has been passed.
 //
 // Each page is its own document, so the track's playback state is kept in
@@ -10,7 +10,7 @@
 // that case playback is retried on the first pointer/key/touch.
 // ---------------------------------------------------------------------------
 
-const MUSIC_URL = new URL('./sound/lanterns_after_dark.mp3', import.meta.url).href;
+const MUSIC_URL = new URL('./sound/backgroundmusic.mp3', import.meta.url).href;
 const MUSIC_VOLUME = 0.5;
 const STATE_KEY = 'backgroundMusicState';
 

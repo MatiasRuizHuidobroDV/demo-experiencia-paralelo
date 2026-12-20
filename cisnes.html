@@ -25,7 +25,6 @@
 
       <div class="cisnes-side cisnes-side-right">
         <button id="continueBtn" class="primary" type="button">Ya lo vi</button>
-        <button id="fullscreenBtn" class="ghost" type="button">Pantalla completa</button>
         <button id="calibrateBtn" class="cisnes-link" type="button">Ajustar tamaño (C)</button>
       </div>
 
@@ -48,7 +47,6 @@
     <form id="cisnesForm" class="cisnes-form hidden" novalidate>
       <fieldset>
         <legend id="formTitle" tabindex="-1">¿Qué imágenes viste?</legend>
-        <p>Puedes elegir más de una.</p>
         <div id="optionList" class="cisnes-options"></div>
         <label class="cisnes-naming">
           <span>¿Qué viste? Descríbelo con tus palabras</span>
@@ -62,7 +60,9 @@
       <p id="statusMsg" class="cisnes-status" role="status"></p>
     </form>
 
+    <script type="module" src="/src/volumeControl.js"></script>
     <script type="module" src="/src/cisnes.js"></script>
     <script type="module" src="/src/cursorLight.js"></script>
+    <script type="module" src="/src/fullscreenOnClick.js"></script>
   </body>
 </html>
