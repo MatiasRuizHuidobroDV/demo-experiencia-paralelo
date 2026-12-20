@@ -38,10 +38,18 @@ const CAMERA_Z = 12;
 const VISIBLE_HEIGHT = 2 * CAMERA_Z * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
 const PX_TO_WORLD = VISIBLE_HEIGHT / 1080;
 
-const CARD_WIDTH = 1010 * PX_TO_WORLD;   // front card 1010 x 717 px
-const CARD_HEIGHT = 717 * PX_TO_WORLD;
+// Immersive curve: the reel is the inside of a drum with a horizontal axis, seen from within.
+// The focused card's middle is the farthest point; everything above and below curves toward the
+// viewer, so it widens continuously across all cards. World units; smaller = stronger curve.
+const DRUM_RADIUS = 15;
+const CARD_SEGMENTS = 48;   // vertical subdivisions so the curve is smooth
+
+// Flat (unrolled) sizes: on the drum the front card projects to Figma's 717 px height, 967 px
+// wide at its waist and ~1010 px at its top and bottom edges.
+const CARD_WIDTH = 968 * PX_TO_WORLD;
+const CARD_HEIGHT = 686 * PX_TO_WORLD;
 const FRONT_CENTER_Y = 60.5 * PX_TO_WORLD; // front card centre sits 60.5 px above screen middle (y ≈ 479.5)
-const CARD_SPACING = 788 * PX_TO_WORLD;    // card height 717 + gap 71; neighbour top at y ≈ 909
+const CARD_SPACING = 756 * PX_TO_WORLD;    // card height 686 + gap 70; neighbour top at y ≈ 909
 
 // Only the front card and its neighbours are shown (the opposite card is hidden).
 const VISIBLE_DISTANCE = 1.6;   // in card steps
@@ -153,10 +161,18 @@ export class Carousel3D {
     const ch = this.cardHeight;
 
     const vertexShader = `
+      uniform float uRadius;         // drum radius (DRUM_RADIUS)
+      uniform float uCenterY;        // height of the drum axis (the focused card's middle)
       varying vec2 vUv;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // One drum shared by every card: each vertex is rolled onto it in world space. Height
+        // along the flat reel becomes arc length, so the curve runs on from card to card.
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        float angle = (wp.y - uCenterY) / uRadius;
+        float r = uRadius - wp.z;
+        vec3 p = vec3(wp.x, uCenterY + r * sin(angle), uRadius - r * cos(angle));
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }
     `;
 
@@ -197,6 +213,8 @@ export class Carousel3D {
         uDesaturate: { value: 0.0 },
         uDim: { value: CARD_DIM },
         uOpacity: { value: 1.0 },
+        uRadius: { value: DRUM_RADIUS },
+        uCenterY: { value: FRONT_CENTER_Y },
       };
 
       const material = new THREE.ShaderMaterial({
@@ -207,7 +225,8 @@ export class Carousel3D {
         transparent: true,
       });
 
-      const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch), material);
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(cw, ch, 1, CARD_SEGMENTS), material);
+      card.frustumCulled = false; // culling uses the flat bounds, not the curved ones
       card.position.set(0, 0, 0);
       card.userData = {
         index: experience.slot,         // storage slot (clicks, completion and storage use this)

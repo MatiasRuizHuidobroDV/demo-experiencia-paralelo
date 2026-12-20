@@ -51,12 +51,8 @@ export class MenuCarousel {
     // T6 overlay: title pill and "open" button for the front card (HTML over the canvas).
     this._titleEl = document.getElementById('carousel-title');
     this._pillEl = document.getElementById('carousel-title-pill');
-    this._openBtn = document.getElementById('carousel-open-btn');
     this._metaEl = document.getElementById('carousel-meta');
     this._overlayState = null;
-    if (this._openBtn) {
-      this._openBtn.addEventListener('click', () => this._onOpenClick());
-    }
 
     if (this.section) this.section.classList.add('hidden');
   }
@@ -79,18 +75,6 @@ export class MenuCarousel {
       this._metaEl.classList.toggle('is-moving', moving);
     }
     if (this._pillEl) this._pillEl.classList.toggle('is-moving', moving);
-    if (this._openBtn) {
-      this._openBtn.dataset.slot = String(slot);
-      this._openBtn.classList.toggle('is-moving', moving);
-      this._openBtn.classList.toggle('is-locked', locked || done);
-      this._openBtn.disabled = moving || locked || done;
-    }
-  }
-
-  _onOpenClick() {
-    const state = this._overlayState;
-    if (!state || state.moving) return;
-    this._onCarouselClick(state.slot); // slot = original artwork index (routing, storage)
   }
 
   _attachHandlers() {
