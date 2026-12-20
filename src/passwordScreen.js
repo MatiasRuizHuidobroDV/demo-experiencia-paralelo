@@ -18,12 +18,14 @@
 //   `onSuccess` runs to continue the existing flow.
 //
 // Validation:
-//   validatePassword(value, expected?) — trims, exact match against
+//   validatePassword(value, expected?) — trims, case-insensitive match against
 //   the expected password. The expected password resolves (in order) from
 //   window.PASSWORD_SCREEN_PASSWORD, localStorage[PASSWORD_SCREEN_EXPECTED_KEY],
 //   or DEFAULT_PASSWORD. `expected` can be passed explicitly for testing.
 //   (Integration point: swap DEFAULT_PASSWORD / storage for a real credential.)
 // ---------------------------------------------------------------------------
+
+import { MORSE_CUE_SYMBOLS } from './morseCueTimeline.js';
 
 export const PASSWORD_SCREEN_ID = 'password-screen';
 export const PASSWORD_INPUT_ID = 'passwordScreenInput';
@@ -53,7 +55,7 @@ let active = null; // current pending request: {screen,input,onSuccess,onCancel,
 const MORSE_SOUND_URL = new URL('./sound/MorseParalelo.wav', import.meta.url).href;
 let morseAudio = null;
 let morseGestureArmed = false;
-let morseVolume = 1; // 0..1, set by the volume slider; kept across shows
+let morseVolume = 0.5; // 0..1, starts at half; set by the volume slider; kept across shows
 
 function getMorseAudio() {
   if (!morseAudio && typeof Audio === 'function') {
@@ -129,9 +131,91 @@ function startMorse() {
 
 function stopMorse() {
   disarmMorseGesture();
+  stopMorseCue();
   if (!morseAudio) return;
   morseAudio.pause();
   morseAudio.currentTime = 0;
+}
+
+// --------------------------------------------------------------------------
+// Morse visual cue: one symbol per dot/dash in the audio (MORSE_CUE_SYMBOLS,
+// generated from MorseParalelo.wav). A symbol lights while the playing audio is
+// inside its time window, so the cue follows the sound. Nothing lights while the
+// audio is not playing (e.g. autoplay still blocked).
+// --------------------------------------------------------------------------
+const MORSE_LETTER_GAP_SEC = 0.7; // silence this long before a symbol starts a new letter
+const MORSE_CUE_REVEAL_MS = 30000; // the visual cue fades in this long after the screen appears
+const cueBound = new WeakSet();
+let cueBox = null;        // the cue row element
+let cueEls = [];          // one element per symbol, in MORSE_CUE_SYMBOLS order
+let cueRevealTimer = null;
+let cueRunning = false;
+let cueFrame = null;      // requestAnimationFrame id while running
+let cueLitIndex = -2;     // last lit symbol (avoids redundant DOM writes)
+
+// Build the cue row once, inside the screen, just above the volume slider.
+function bindMorseCue(screen) {
+  if (!screen || cueBound.has(screen) || typeof document === 'undefined') return;
+  cueBound.add(screen);
+  const box = document.createElement('div');
+  box.className = 'password-morse';
+  box.setAttribute('aria-hidden', 'true');
+  cueBox = box;
+  cueEls = MORSE_CUE_SYMBOLS.map(([, , isDash, gapBefore]) => {
+    const el = document.createElement('span');
+    el.className = 'password-morse-sym '
+      + (isDash ? 'is-dash' : 'is-dot')
+      + (gapBefore >= MORSE_LETTER_GAP_SEC ? ' is-spaced' : '');
+    box.appendChild(el);
+    return el;
+  });
+  screen.insertBefore(box, screen.querySelector('.password-volume') || null);
+}
+
+function setCueLit(index) {
+  if (index === cueLitIndex) return;
+  if (cueLitIndex >= 0 && cueEls[cueLitIndex]) cueEls[cueLitIndex].classList.remove('is-lit');
+  if (index >= 0 && cueEls[index]) cueEls[index].classList.add('is-lit');
+  cueLitIndex = index;
+}
+
+function symbolAt(timeSec) {
+  for (let i = 0; i < MORSE_CUE_SYMBOLS.length; i++) {
+    const [start, dur] = MORSE_CUE_SYMBOLS[i];
+    if (timeSec >= start && timeSec < start + dur) return i;
+  }
+  return -1;
+}
+
+function tickMorseCue() {
+  cueFrame = null;
+  if (!cueRunning) return;
+  const playing = morseAudio && !morseAudio.paused;
+  setCueLit(playing ? symbolAt(morseAudio.currentTime) : -1);
+  cueFrame = window.requestAnimationFrame(tickMorseCue);
+}
+
+function startMorseCue() {
+  if (cueRunning || cueEls.length === 0) return;
+  cueRunning = true;
+  // the visual cue appears only after MORSE_CUE_REVEAL_MS on screen (sound plays from the start)
+  if (cueBox) {
+    cueBox.classList.remove('is-revealed');
+    if (cueRevealTimer !== null) window.clearTimeout(cueRevealTimer);
+    cueRevealTimer = window.setTimeout(() => {
+      cueRevealTimer = null;
+      if (cueBox) cueBox.classList.add('is-revealed');
+    }, MORSE_CUE_REVEAL_MS);
+  }
+  tickMorseCue();
+}
+
+function stopMorseCue() {
+  cueRunning = false;
+  if (cueRevealTimer !== null) { window.clearTimeout(cueRevealTimer); cueRevealTimer = null; }
+  if (cueBox) cueBox.classList.remove('is-revealed');
+  if (cueFrame !== null) { window.cancelAnimationFrame(cueFrame); cueFrame = null; }
+  setCueLit(-1);
 }
 
 // --------------------------------------------------------------------------
@@ -191,7 +275,8 @@ export function validatePassword(value, expected = resolveExpectedPassword()) {
   if (expected === null || expected === undefined) return true;
   const target = String(expected).trim();
   if (target.length === 0) return true;
-  return candidate === target;
+  // case-insensitive: "paralelo", "Paralelo" and "PARALELO" all unlock
+  return candidate.toLowerCase() === target.toLowerCase();
 }
 
 // --------------------------------------------------------------------------
@@ -388,10 +473,12 @@ export function showPasswordScreen(options = {}) {
 
     attachListeners(screen, input);
     bindVolumeSlider(screen);
+    bindMorseCue(screen);
     if (input) { input.value = ''; clearFeedback(input); }
 
     fadeInScreen(screen, fadeMs);
     startMorse();
+    startMorseCue();
     dispatchScreenEvent('password-screen-shown', { trigger });
 
     // focus after paint

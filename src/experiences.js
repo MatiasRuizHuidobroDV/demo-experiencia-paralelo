@@ -29,18 +29,6 @@ const img = (file) => new URL(`./img/${file}`, import.meta.url).href;
 /** @type {ReadonlyArray<Experience>} */
 export const EXPERIENCES = Object.freeze([
   {
-    id: 'calle',
-    number: 2,
-    slot: 3,
-    title: 'La calle entra en la casa',
-    author: 'Umberto Boccioni',
-    year: '1911',
-    image: img('LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg'),
-    page: 'experiencia1.html', // continues to burbujas.html
-    passwordGated: true,
-    finale: false,
-  },
-  {
     id: 'papilla',
     number: 3,
     slot: 2,
@@ -50,6 +38,18 @@ export const EXPERIENCES = Object.freeze([
     image: img('PAPILLA ESTELAR EXPERIENCIA 3.jpg.jpeg'),
     page: 'experiencia2.html',
     passwordGated: false,
+    finale: false,
+  },
+  {
+    id: 'calle',
+    number: 2,
+    slot: 3,
+    title: 'La calle entra en la casa',
+    author: 'Umberto Boccioni',
+    year: '1911',
+    image: img('LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg'),
+    page: 'experiencia1.html', // continues to burbujas.html
+    passwordGated: true,
     finale: false,
   },
   {

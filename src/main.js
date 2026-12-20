@@ -21,7 +21,7 @@ import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
-import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
+import { clearPasswordScreenUnlocked, isPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
 import { startBackgroundMusic, resumeBackgroundMusic } from './backgroundMusic.js';
 import { triggerGalaxyTransition } from './experienceTransition.js';
 import { CAPTURE_DURATION_MS } from './constants.js';
@@ -146,7 +146,8 @@ async function handleCaptureComplete(data) {
 
 // ---- app setup -----------------------------------------------------------
 function initializeApp() {
-  resumeBackgroundMusic();
+  // the track starts only after the password screen is passed (startBackgroundMusic in greetWithPassword)
+  if (isPasswordScreenUnlocked()) resumeBackgroundMusic();
   if (isImmersiveExperience) {
     setupImmersiveApp();
   } else {

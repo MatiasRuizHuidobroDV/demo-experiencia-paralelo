@@ -19,6 +19,7 @@
 @import "./styles/carousel.css";
 @import "./styles/bubbles.css";
 @import "./styles/cisnes.css";
+@import "./styles/glass.css";
 
 
 /* ---- Design tokens (Phase 1). Reconciled with DESIGN_GUIDE.md. ---------- */
@@ -204,39 +205,18 @@
     border-radius: var(--radius-btn);
     padding: 14px 20px;
     font-weight: 700;
-    transition:
-      transform var(--motion-fast),
-      box-shadow var(--motion-fast),
-      background-color var(--motion-fast);
   }
 
+  /* Colours and the hover glow live in styles/glass.css. The lift uses `translate`
+     so it does not replace a button's own positioning transform. */
   .primary:hover,
   .secondary:hover,
-  .ghost:hover { transform: translateY(-1px); }
+  .ghost:hover { translate: 0 -1px; }
 
   /* DESIGN_GUIDE.md §5: immediate visual feedback for every interaction */
   .primary:active,
   .secondary:active,
-  .ghost:active { transform: translateY(0); }
-
-  /* DESIGN_GUIDE.md §1: prominent accent CTA */
-  .primary {
-    color: var(--color-primary-text);
-    background: var(--color-accent);
-    box-shadow: var(--shadow-btn);
-  }
-
-  .secondary {
-    color: var(--color-text);
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--color-border-soft);
-  }
-
-  .ghost {
-    color: var(--color-text);
-    background: transparent;
-    border: 1px solid var(--color-border-strong);
-  }
+  .ghost:active { translate: 0 0; }
 
   @media (max-width: 680px) {
     .app .primary,
@@ -342,9 +322,11 @@
 
 
   /* ---- Blob (T0) -------------------------------------------------------------
-     Decorative brand-colour spot from the Figma screens (style guide §5): a solid
-     colour softened by a ~105 px blur, full strength in the middle. Purely
-     decorative: pointer-events none; mark it aria-hidden="true" in markup.
+     Decorative brand-colour spot from the Figma screens (style guide §5): full
+     strength in the middle, fading out completely at its own edge so the dark
+     background stays dark between spots (a wide blur greyed the whole screen).
+     Drifts slowly. Purely decorative: pointer-events none; mark it
+     aria-hidden="true" in markup.
      Each screen sets its own size and position, e.g.
        .blob { width: 29vw; height: 29vw; top: -4vw; left: 6vw; }
      Put blobs in a container with position: relative; overflow: hidden; isolation: isolate
@@ -352,16 +334,51 @@
   .blob {
     position: absolute;
     border-radius: 50%;
-    filter: blur(105px);
+    background: radial-gradient(
+      closest-side,
+      var(--blob-color) 0%,
+      color-mix(in srgb, var(--blob-color) 80%, transparent) 35%,
+      color-mix(in srgb, var(--blob-color) 30%, transparent) 70%,
+      transparent 100%
+    );
+    filter: blur(1.5vw);
     pointer-events: none;
+    animation: blob-drift 17s ease-in-out infinite;
   }
 
-  .blob--teal { background: var(--color-brand-teal); }
-  .blob--pink { background: var(--color-brand-pink); }
-  .blob--green { background: var(--color-brand-green); }
-  .blob--yellow { background: var(--color-brand-yellow); }
-  .blob--blue { background: var(--color-brand-blue); }
-  .blob--red { background: var(--color-brand-red); }
+  /* different periods and phases, so the spots never move in step */
+  .blob:nth-of-type(2n) { animation-duration: 23s; animation-delay: -7s; animation-direction: reverse; }
+  .blob:nth-of-type(3n) { animation-duration: 29s; animation-delay: -13s; }
+
+  .blob--teal { --blob-color: var(--color-brand-teal); }
+  .blob--pink { --blob-color: var(--color-brand-pink); }
+  .blob--green { --blob-color: var(--color-brand-green); }
+  .blob--yellow { --blob-color: var(--color-brand-yellow); }
+  .blob--blue { --blob-color: var(--color-brand-blue); }
+  .blob--red { --blob-color: var(--color-brand-red); }
+
+  /* ---- Cursor light (cursorLight.js) ------------------------------------ */
+  .cursor-light {
+    position: fixed;
+    top: -210px;
+    left: -210px;
+    z-index: 2147483647;
+    width: 420px;
+    height: 420px;
+    border-radius: 50%;
+    background: radial-gradient(
+      closest-side,
+      rgb(255 244 222 / 0.2) 0%,
+      rgb(255 244 222 / 0.08) 40%,
+      transparent 100%
+    );
+    mix-blend-mode: screen; /* adds light, never darkens or greys */
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  .cursor-light.is-on { opacity: 1; }
 
   /* ---- Glass pill (T0) ---------------------------------------------------------
      764 x 131 at 1920x1080, expressed in vw so the shape holds on any 16:9 size.
@@ -573,6 +590,12 @@
 @keyframes pulse-peripheral {
   0%, 100% { opacity: 0.55; transform: scale(1); }
   50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes blob-drift {
+  0%, 100% { translate: 0 0; scale: 1; }
+  33% { translate: 2.2vw -1.6vw; scale: 1.07; }
+  66% { translate: -1.6vw 1.8vw; scale: 0.95; }
 }
 
 @keyframes float-spot {

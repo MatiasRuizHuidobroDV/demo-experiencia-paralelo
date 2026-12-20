@@ -7,7 +7,7 @@ import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { classifyKey } from './captureService.js';
-import { blendProfiles } from './cisnesProfile.js';
+import { blendProfiles, cisnesSteer, NEUTRAL_STEER } from './cisnesProfile.js';
 import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import { startBubbleParticles } from './bubbleParticles.js';
@@ -114,7 +114,8 @@ function loadAndMergeExperienceData(width, height) {
         experience: getExperienceBySlot(slot),
         mouseEvents: normalizeMouse(data.mouseEvents, data.viewport, width, height),
         keyEvents: normalizeKeys(data.keyEvents),
-        profile: data.profile || null // stations that answer instead of recording (cisnes)
+        profile: data.profile || null, // stations that answer instead of recording (cisnes)
+        selections: data.selections || null // the answers themselves, which also steer the composition
       };
       sources.push(source);
 
@@ -129,10 +130,16 @@ function loadAndMergeExperienceData(width, height) {
 }
 
 // ---- art generation ------------------------------------------------------
-function buildComposition(data, features, profile, rng) {
+function buildComposition(data, features, profile, rng, steer = NEUTRAL_STEER) {
   const palette = generatePalette(profile);
   const { w, h } = getLogicalSize(); // logical CSS px, not backing-store px
-  return generateComposition(data, features, profile, rng, palette, w, h);
+  return generateComposition(data, features, profile, rng, palette, w, h, steer);
+}
+
+/** The steer from the visitor's answers (cisnes); neutral when there are none. */
+function resolveSteer(sources) {
+  const answered = sources.find((source) => source.selections);
+  return answered ? cisnesSteer(answered.selections) : NEUTRAL_STEER;
 }
 
 function revealArt({ animate }) {
@@ -216,7 +223,7 @@ async function generateCombinedArt() {
   const profile = resolveProfile(features, data, sources);
   const seed = await computeSeed(profile);
   const rng = mulberry32(seed);
-  const composition = buildComposition(data, features, profile, rng);
+  const composition = buildComposition(data, features, profile, rng, resolveSteer(sources));
 
   // kept in memory, so "Ver de nuevo" still works after storage is cleared
   current = { data, sources, features, profile, seed, composition, hasData: true };

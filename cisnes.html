@@ -50,6 +50,10 @@
         <legend id="formTitle" tabindex="-1">¿Qué imágenes viste?</legend>
         <p>Puedes elegir más de una.</p>
         <div id="optionList" class="cisnes-options"></div>
+        <label class="cisnes-naming">
+          <span>¿Qué viste? Descríbelo con tus palabras</span>
+          <input id="namingInput" type="text" maxlength="200" autocomplete="off" />
+        </label>
       </fieldset>
       <div class="cisnes-actions">
         <button id="backBtn" class="ghost" type="button">Volver a mirar</button>
@@ -59,5 +63,6 @@
     </form>
 
     <script type="module" src="/src/cisnes.js"></script>
+    <script type="module" src="/src/cursorLight.js"></script>
   </body>
 </html>

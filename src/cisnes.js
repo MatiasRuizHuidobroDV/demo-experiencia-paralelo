@@ -143,23 +143,37 @@ for (const option of CISNES_OPTIONS) {
   input.name = 'seen';
   input.value = option.id;
 
-  const placeholder = document.createElement('span');
-  placeholder.className = 'cisnes-option-image';
-  placeholder.setAttribute('aria-hidden', 'true');
-  placeholder.textContent = '?';
+  const picture = document.createElement('img');
+  picture.className = 'cisnes-option-image';
+  picture.src = option.image;
+  picture.alt = '';
+  picture.draggable = false;
 
   const text = document.createElement('span');
   text.textContent = option.label;
 
-  label.append(input, placeholder, text);
+  label.append(input, picture, text);
   optionList.append(label);
 }
 
 const selectedIds = () => [...form.querySelectorAll('input[name="seen"]:checked')].map((input) => input.value);
 
-optionList.addEventListener('change', () => {
-  submitBtn.disabled = selectedIds().length === 0;
+// The visitor names what they saw; every keystroke in that field is recorded (timing and
+// key only, like the other stations) and feeds the final artwork.
+const namingInput = $('namingInput');
+const SESSION_START = performance.now();
+const keyEvents = [];
+namingInput.addEventListener('keydown', (event) => {
+  keyEvents.push({ key: event.key, timestamp: performance.now() - SESSION_START });
 });
+
+const canSubmit = () => selectedIds().length > 0 && namingInput.value.trim().length > 0;
+const updateSubmit = () => {
+  submitBtn.disabled = !canSubmit();
+};
+
+optionList.addEventListener('change', updateSubmit);
+namingInput.addEventListener('input', updateSubmit);
 
 // ---- persistence ---------------------------------------------------------
 form.addEventListener('submit', (event) => {
@@ -170,7 +184,8 @@ form.addEventListener('submit', (event) => {
 
   const data = {
     mouseEvents: [],
-    keyEvents: [],
+    keyEvents,
+    naming: namingInput.value.trim(),
     selections,
     profile,
     viewport: { width: window.innerWidth, height: window.innerHeight },

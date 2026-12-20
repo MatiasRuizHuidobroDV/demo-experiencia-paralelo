@@ -21,6 +21,7 @@ import { clamp, average, hexToHsl, adjustHsl } from './utils.js';
 import { createLogoMotifs } from './logoService.js';
 import { createOriginToken } from './provenanceService.js';
 import { MIN_PAUSE_DISTANCE, PAUSE_THRESHOLD_MS } from './constants.js';
+import { NEUTRAL_STEER } from './cisnesProfile.js';
 
 // Green (#185d1a) is intentionally excluded from the artwork palette.
 export const BRAND_HEX = ['#00adc8', '#f49dd3', '#f4c153', '#4773fc', '#e7503b'];
@@ -67,7 +68,8 @@ export function mapKeyToPosition(key, width, height) {
   return { x: width * 0.5, y: height * 0.52 };
 }
 
-export function generateComposition(captureData, features, profile, rng, palette, width, height) {
+// `steer` (from cisnesSteer) scales element counts and picks field colours; neutral = unchanged.
+export function generateComposition(captureData, features, profile, rng, palette, width, height, steer = NEUTRAL_STEER) {
   const minSide = Math.min(width, height);
   const mouseEvents = (captureData && captureData.mouseEvents) || [];
   const mouse = features.mouse;
@@ -79,14 +81,14 @@ export function generateComposition(captureData, features, profile, rng, palette
   const placed = []; // {x, y, r} for loose collision avoidance
 
   const circles = createConcentricCircles(letters, keyboard, profile, rng, width, height, minSide, palette, placed);
-  const fields = createColorFields(letters, profile, rng, width, height, minSide, palette);
+  const fields = createColorFields(letters, profile, rng, width, height, minSide, palette, steer);
   const grids = createGrids(keyboard, profile, rng, width, height, minSide, palette, placed);
-  const planes = createPlanes(profile, rng, width, height, minSide, palette, placed, letters);
-  const lines = createLines(path, turns, mouse, profile, rng, width, height, minSide);
+  const planes = createPlanes(profile, rng, width, height, minSide, palette, placed, letters, steer);
+  const lines = createLines(path, turns, mouse, profile, rng, width, height, minSide, steer);
   const arcs = createArcs(circles, mouse, profile, rng, minSide);
   const gesture = createGesture(path, mouse, profile, palette, rng, letters, minSide);
   const halos = createHalos(detectPauses(mouseEvents), rng, width, height, minSide, palette);
-  const zigzags = createZigzags(keyboard, profile, rng, width, height, minSide);
+  const zigzags = createZigzags(keyboard, profile, rng, width, height, minSide, steer);
   const details = createDetails(letters, profile, rng, width, height, minSide, palette);
 
   const logoMotifs = createLogoMotifs(profile, rng, width, height)
@@ -261,12 +263,14 @@ function createConcentricCircles(letters, keyboard, profile, rng, width, height,
   return circles;
 }
 
-function createColorFields(letters, profile, rng, width, height, minSide, palette) {
+function createColorFields(letters, profile, rng, width, height, minSide, palette, steer) {
   const count = 2 + Math.round(profile.exploration * 2);
   const fields = [];
   for (let i = 0; i < count; i += 1) {
     const letter = letters[i % Math.max(1, letters.length)];
-    const colorIndex = letter ? (letter.colorIndex + i * 2) % PALETTE_SIZE : Math.floor(rng() * PALETTE_SIZE);
+    const colorIndex = steer.fieldColors
+      ? steer.fieldColors[i % steer.fieldColors.length]
+      : letter ? (letter.colorIndex + i * 2) % PALETTE_SIZE : Math.floor(rng() * PALETTE_SIZE);
     fields.push({
       x: letter ? clamp(letter.x + (rng() - 0.5) * width * 0.3, 0, width) : rng() * width,
       y: letter ? clamp(letter.y + (rng() - 0.5) * height * 0.3, 0, height) : rng() * height,
@@ -307,8 +311,8 @@ function createGrids(keyboard, profile, rng, width, height, minSide, palette, pl
   return grids;
 }
 
-function createPlanes(profile, rng, width, height, minSide, palette, placed, letters) {
-  const count = 3 + Math.round(profile.energy * 3 + profile.impulsiveness * 2);
+function createPlanes(profile, rng, width, height, minSide, palette, placed, letters, steer) {
+  const count = Math.round((3 + profile.energy * 3 + profile.impulsiveness * 2) * steer.planes);
   const planes = [];
   for (let i = 0; i < count; i += 1) {
     const pick = rng();
@@ -344,8 +348,8 @@ function createPlanes(profile, rng, width, height, minSide, palette, placed, let
   return planes;
 }
 
-function createLines(path, turns, mouse, profile, rng, width, height, minSide) {
-  const count = 4 + Math.round(profile.impulsiveness * 6 + clamp(average(mouse.directionChanges || [0]), 0, 1.5) * 3);
+function createLines(path, turns, mouse, profile, rng, width, height, minSide, steer) {
+  const count = Math.round((4 + profile.impulsiveness * 6 + clamp(average(mouse.directionChanges || [0]), 0, 1.5) * 3) * steer.lines);
   const anchors = turns.length ? turns : path;
   const lines = [];
   for (let i = 0; i < count; i += 1) {
@@ -456,8 +460,8 @@ function createHalos(allPauses, rng, width, height, minSide, palette) {
   });
 }
 
-function createZigzags(keyboard, profile, rng, width, height, minSide) {
-  const count = Math.round(keyboard.burstScore * 3 + profile.energy * 1.5);
+function createZigzags(keyboard, profile, rng, width, height, minSide, steer) {
+  const count = Math.round((keyboard.burstScore * 3 + profile.energy * 1.5) * steer.zigzags);
   const zigzags = [];
   for (let i = 0; i < count; i += 1) {
     zigzags.push({

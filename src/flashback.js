@@ -10,6 +10,7 @@
 import { clamp } from './utils.js';
 import { drawLayer } from './renderService.js';
 import { letterColorIndex, detectPauses, BRAND_HEX } from './compositionService.js';
+import { CISNES_OPTIONS } from './cisnesProfile.js';
 
 const BG = '#0f1218';
 const TEAL = '#00adc8';
@@ -85,6 +86,16 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     duration: 5000,
     draw: (t) => drawProfileChapter(t)
   });
+  const answers = answersFromSources(sources);
+  if (answers.length) {
+    chapters.push({
+      number: `Capítulo ${chapters.length + 1}`,
+      title: 'Lo que elegiste ver',
+      caption: 'Las imágenes que reconociste en la hoja también cambiaron la obra.',
+      duration: 7000,
+      draw: (t) => drawAnswersChapter(t, answers)
+    });
+  }
   chapters.push({
     number: `Capítulo ${chapters.length + 1}`,
     title: 'Cómo se convierte en tu obra',
@@ -339,6 +350,38 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     });
     ctx.restore();
     setStats([]);
+  }
+
+  // ---- answers (cisnes): the images the visitor picked and what they did ----
+  function drawAnswersChapter(t, list) {
+    setStats([]);
+    const top = Math.max(vh * 0.28, 170);
+    const cardH = Math.min(360, vh * 0.78 - top - 70);
+    const cardW = cardH / 1.42; // A5 portrait ratio of the sheet images
+    const gap = 40;
+    const total = list.length * cardW + (list.length - 1) * gap;
+    const left = (vw - total) / 2;
+    ctx.save();
+    list.forEach((answer, i) => {
+      const k = reduced ? 1 : ease(span(t, 0.05 + i * 0.15, 0.4 + i * 0.15));
+      const x = left + i * (cardW + gap);
+      ctx.globalAlpha = k;
+      if (answer.image.complete && answer.image.naturalWidth) {
+        ctx.drawImage(answer.image, x, top, cardW, cardH);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(x, top, cardW, cardH);
+      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 18px Poppins, Inter, sans-serif';
+      ctx.fillText(answer.label, x + cardW / 2, top + cardH + 30);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = '400 14px Poppins, Inter, sans-serif';
+      ctx.fillText(answer.effect, x + cardW / 2, top + cardH + 54);
+    });
+    ctx.restore();
   }
 
   // ---- chapter 4: transformation ---------------------------------------
@@ -622,6 +665,17 @@ function prepareKeys(events) {
   if (!events || events.length < 2) return null;
   const times = events.map((e) => e.timestamp);
   return { times, start: times[0], duration: Math.max(1, times[times.length - 1] - times[0]) };
+}
+
+/** The images the visitor picked in the cisnes station (none if that station was not done). */
+function answersFromSources(sources) {
+  const source = sources.find((s) => s.selections && s.selections.length);
+  if (!source) return [];
+  return CISNES_OPTIONS.filter((option) => source.selections.includes(option.id)).map((option) => {
+    const image = new Image();
+    image.src = option.image;
+    return { label: option.label, effect: option.effect, image };
+  });
 }
 
 function sourceNames(sources, field) {
