@@ -1,7 +1,7 @@
 // Kandinsky-style composition built from behaviour.
 //
-// Every element is deterministic from `rng` and coloured ONLY with the six Paralelo brand
-// colours (+ ink / cream ground neutrals). Each element records which input produced it
+// Every element is deterministic from `rng` and coloured ONLY with the five Paralelo brand
+// colours (no green; + ink / cream ground neutrals). Each element records which input produced it
 // (`source`: 'keys' | 'mouse' | 'pause' | 'rhythm' | 'profile'), and `composition.lineage`
 // summarises those links so the flashback can explain the painting.
 //
@@ -22,8 +22,10 @@ import { createLogoMotifs } from './logoService.js';
 import { createOriginToken } from './provenanceService.js';
 import { MIN_PAUSE_DISTANCE, PAUSE_THRESHOLD_MS } from './constants.js';
 
-export const BRAND_HEX = ['#00adc8', '#f49dd3', '#185d1a', '#f4c153', '#4773fc', '#e7503b'];
-export const BRAND_NAMES = ['turquesa', 'rosa', 'verde', 'amarillo', 'azul', 'rojo'];
+// Green (#185d1a) is intentionally excluded from the artwork palette.
+export const BRAND_HEX = ['#00adc8', '#f49dd3', '#f4c153', '#4773fc', '#e7503b'];
+export const BRAND_NAMES = ['turquesa', 'rosa', 'amarillo', 'azul', 'rojo'];
+const PALETTE_SIZE = BRAND_HEX.length;
 
 const INK = 'hsl(240, 8%, 8%)';
 const QWERTY_ROWS = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
@@ -37,7 +39,7 @@ export function generatePalette() {
     palette,
     detailPalette: palette.map((color) => adjustHsl(color, 6, -10)),
     names: BRAND_NAMES,
-    accent: palette[5],
+    accent: palette[PALETTE_SIZE - 1],
     main: palette[0],
     ink: INK,
     lineAccent: INK
@@ -225,7 +227,7 @@ function createConcentricCircles(letters, keyboard, profile, rng, width, height,
   const ringCount = 3 + Math.round(clamp((keyboard.bpm - 40) / 180, 0, 1) * 4);
   const source = letters.length
     ? letters.slice(0, 5)
-    : [{ key: null, share: 0.4 + rng() * 0.2, colorIndex: Math.floor(rng() * 6), x: width * (0.3 + rng() * 0.4), y: height * (0.3 + rng() * 0.4) }];
+    : [{ key: null, share: 0.4 + rng() * 0.2, colorIndex: Math.floor(rng() * PALETTE_SIZE), x: width * (0.3 + rng() * 0.4), y: height * (0.3 + rng() * 0.4) }];
 
   source.forEach((letter, index) => {
     const isTop = index < 3;
@@ -239,7 +241,7 @@ function createConcentricCircles(letters, keyboard, profile, rng, width, height,
     const n = isTop ? ringCount : Math.max(2, ringCount - 2);
     for (let i = 0; i < n; i += 1) {
       const t = 1 - i / n;
-      const colorIndex = (letter.colorIndex + i * (1 + Math.floor(rng() * 3))) % 6;
+      const colorIndex = (letter.colorIndex + i * (1 + Math.floor(rng() * 3))) % PALETTE_SIZE;
       rings.push({ r: r * t, color: palette.palette[colorIndex] });
     }
     circles.push({
@@ -247,7 +249,7 @@ function createConcentricCircles(letters, keyboard, profile, rng, width, height,
       y: spot.y,
       r,
       rings,
-      core: rng() < 0.55 ? palette.ink : palette.palette[(letter.colorIndex + 3) % 6],
+      core: rng() < 0.55 ? palette.ink : palette.palette[(letter.colorIndex + 3) % PALETTE_SIZE],
       glow: palette.palette[letter.colorIndex],
       outline: rng() < 0.6,
       letter: letter.key,
@@ -264,7 +266,7 @@ function createColorFields(letters, profile, rng, width, height, minSide, palett
   const fields = [];
   for (let i = 0; i < count; i += 1) {
     const letter = letters[i % Math.max(1, letters.length)];
-    const colorIndex = letter ? (letter.colorIndex + i * 2) % 6 : Math.floor(rng() * 6);
+    const colorIndex = letter ? (letter.colorIndex + i * 2) % PALETTE_SIZE : Math.floor(rng() * PALETTE_SIZE);
     fields.push({
       x: letter ? clamp(letter.x + (rng() - 0.5) * width * 0.3, 0, width) : rng() * width,
       y: letter ? clamp(letter.y + (rng() - 0.5) * height * 0.3, 0, height) : rng() * height,
@@ -288,7 +290,7 @@ function createGrids(keyboard, profile, rng, width, height, minSide, palette, pl
     const cell = minSide * (0.018 + rng() * 0.022);
     const r = Math.hypot(cols, rows) * cell * 0.5;
     const spot = placeNear(rng() * width, rng() * height, minSide * 0.4, r, rng, width, height, placed);
-    const a = Math.floor(rng() * 6);
+    const a = Math.floor(rng() * PALETTE_SIZE);
     grids.push({
       x: spot.x,
       y: spot.y,
@@ -296,7 +298,7 @@ function createGrids(keyboard, profile, rng, width, height, minSide, palette, pl
       rows,
       cell,
       rotation: (rng() - 0.5) * 0.9,
-      colors: [palette.palette[a], rng() < 0.5 ? palette.ink : palette.palette[(a + 3) % 6]],
+      colors: [palette.palette[a], rng() < 0.5 ? palette.ink : palette.palette[(a + 3) % PALETTE_SIZE]],
       gapColor: palette.background,
       source: 'rhythm'
     });
@@ -324,7 +326,7 @@ function createPlanes(profile, rng, width, height, minSide, palette, placed, let
       placed,
       10
     );
-    const colorIndex = Math.floor(rng() * 6);
+    const colorIndex = Math.floor(rng() * PALETTE_SIZE);
     planes.push({
       type,
       x: spot.x,
@@ -398,7 +400,7 @@ function createGesture(path, mouse, profile, palette, rng, letters, minSide) {
   const spread = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
   if (spread < 2500) return null;
   const speed = clamp(average(mouse.speedSamples || [0]) / 0.8, 0, 1);
-  const colorIndex = letters[0] ? (letters[0].colorIndex + 2) % 6 : Math.floor(rng() * 6);
+  const colorIndex = letters[0] ? (letters[0].colorIndex + 2) % PALETTE_SIZE : Math.floor(rng() * PALETTE_SIZE);
   // A long wander would read as a scribble: keep only the path's main sweeps.
   let points = simplifyRdp(path, Math.max(12, minSide * 0.05));
   if (points.length > 14) {
@@ -441,14 +443,14 @@ export function detectPauses(events) {
 function createHalos(allPauses, rng, width, height, minSide, palette) {
   const pauses = [...allPauses].sort((a, b) => b.duration - a.duration || a.timestamp - b.timestamp).slice(0, 5);
   return pauses.map((pause) => {
-    const colorIndex = Math.floor(rng() * 6);
+    const colorIndex = Math.floor(rng() * PALETTE_SIZE);
     return {
       x: clamp(pause.x, 0, width),
       y: clamp(pause.y, 0, height),
       r: clamp(minSide * 0.018 + pause.duration * 0.012, minSide * 0.018, minSide * 0.075),
       duration: pause.duration,
       color: palette.palette[colorIndex],
-      glow: palette.palette[(colorIndex + 3) % 6],
+      glow: palette.palette[(colorIndex + 3) % PALETTE_SIZE],
       source: 'pause'
     };
   });
@@ -479,7 +481,7 @@ function createDetails(letters, profile, rng, width, height, minSide, palette) {
   for (let i = 0; i < count; i += 1) {
     const letter = letters.length ? letters[(i + 3) % letters.length] : null;
     const nearLetter = letter && rng() < 0.5;
-    const colorIndex = letter ? (letter.colorIndex + i) % 6 : Math.floor(rng() * 6);
+    const colorIndex = letter ? (letter.colorIndex + i) % PALETTE_SIZE : Math.floor(rng() * PALETTE_SIZE);
     details.push({
       type: kinds[Math.floor(rng() * kinds.length)],
       x: nearLetter ? clamp(letter.x + (rng() - 0.5) * minSide * 0.5, 0, width) : rng() * width,
