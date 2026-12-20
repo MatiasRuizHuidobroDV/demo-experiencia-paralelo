@@ -64,15 +64,13 @@ export async function playFlashback({ overlay, data, sources, features, profile,
 
   const mouse = prepareMouse(data.mouseEvents);
   const keys = prepareKeys(data.keyEvents);
-  const mouseNames = sourceNames(sources, 'mouseEvents');
-  const keyNames = sourceNames(sources, 'keyEvents');
 
   const chapters = [];
   if (mouse) {
     chapters.push({
       number: 'Capítulo 1',
-      title: 'Tu recorrido entre las burbujas',
-      caption: `Cada movimiento del mouse en ${mouseNames} quedó registrado.`,
+      title: 'Tu recorrido',
+      caption: 'Tu mouse, paso a paso.',
       duration: 7500,
       draw: (t) => drawMouseChapter(t)
     });
@@ -80,8 +78,8 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   if (keys) {
     chapters.push({
       number: `Capítulo ${chapters.length + 1}`,
-      title: 'El ritmo de tu escritura',
-      caption: `En ${keyNames} no guardamos lo que escribiste: sólo qué letras usaste y a qué ritmo.`,
+      title: 'Tu ritmo',
+      caption: 'No guardamos lo que escribiste.',
       duration: 7500,
       draw: (t) => drawKeysChapter(t)
     });
@@ -89,7 +87,7 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   chapters.push({
     number: `Capítulo ${chapters.length + 1}`,
     title: 'Tu perfil',
-    caption: 'Todo tu comportamiento se resume en cuatro fuerzas.',
+    caption: 'Tu perfil.',
     duration: 5000,
     draw: (t) => drawProfileChapter(t)
   });
@@ -97,16 +95,16 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   if (answers.length) {
     chapters.push({
       number: `Capítulo ${chapters.length + 1}`,
-      title: 'Lo que elegiste ver',
-      caption: 'Las imágenes que reconociste en la hoja también cambiaron la obra.',
+      title: 'Lo que elegiste',
+      caption: '',
       duration: 7000,
       draw: (t) => drawAnswersChapter(t, answers)
     });
   }
   chapters.push({
     number: `Capítulo ${chapters.length + 1}`,
-    title: 'Cómo se convierte en tu obra',
-    caption: 'Sobre una tela en blanco…',
+    title: 'Tu obra',
+    caption: '',
     duration: 11000,
     draw: (t) => drawTransformChapter(t)
   });
@@ -309,7 +307,7 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     ctx.textAlign = 'left';
     ctx.fillText('ritmo', left, lineY - 62);
     ctx.fillStyle = RED;
-    ctx.fillText('● ráfaga (< 0,18 s)', left + 60, lineY - 62);
+    ctx.fillText('● ráfaga', left + 60, lineY - 62);
     ctx.restore();
 
     setStats([
@@ -344,7 +342,6 @@ export async function playFlashback({ overlay, data, sources, features, profile,
       ctx.fillText(label, left, y);
       ctx.fillStyle = 'rgba(255,255,255,0.5)';
       ctx.font = '400 14px Poppins, Inter, sans-serif';
-      ctx.fillText(hint, left + 170, y);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#fff';
       ctx.font = '600 18px Poppins, Inter, sans-serif';
@@ -389,7 +386,6 @@ export async function playFlashback({ overlay, data, sources, features, profile,
       ctx.fillText(answer.label, x + cardW / 2, top + cardH + 30);
       ctx.fillStyle = 'rgba(255,255,255,0.6)';
       ctx.font = '400 14px Poppins, Inter, sans-serif';
-      ctx.fillText(answer.effect, x + cardW / 2, top + cardH + 54);
     });
     ctx.restore();
   }
@@ -413,15 +409,15 @@ export async function playFlashback({ overlay, data, sources, features, profile,
 
   const topLetters = composition.circles.filter((c) => c.letter).slice(0, 3);
   const letterCaption = topLetters.length
-    ? `Tus letras más usadas se vuelven círculos: ${topLetters.map((c) => `«${c.letter.toUpperCase()}» → ${c.colorName}`).join(', ')}.`
-    : 'Sin letras registradas, los círculos nacen de tu perfil.';
+    ? `Tus letras: ${topLetters.map((c) => c.letter.toUpperCase()).join(' ')}`
+    : 'Tu perfil crea los círculos.';
   const CAPTIONS = [
-    [0, 'Sobre una tela en blanco, tus letras tiñen el fondo…'],
+    [0, 'Tus letras'],
     [0.18, letterCaption],
-    [0.46, 'Tus giros bruscos con el mouse trazan las líneas rectas.'],
-    [0.6, 'Tu recorrido se convierte en el trazo negro.'],
-    [0.73, composition.halos.length ? 'Donde te detuviste, nacen halos de color.' : 'Tu energía define los contrastes.'],
-    [0.85, 'Tu ritmo deja zigzags y detalles. Ésta es tu obra.']
+    [0.46, 'Tus giros'],
+    [0.6, 'Tu recorrido'],
+    [0.73, composition.halos.length ? 'Tus pausas' : 'Tu energía'],
+    [0.85, 'Tu obra']
   ];
 
   function drawTransformChapter(t) {
@@ -501,25 +497,16 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   }
 
   // ---- DOM helpers ------------------------------------------------------
-  let lastStats = '';
-  function setStats(items) {
-    const key = JSON.stringify(items);
-    if (key === lastStats) return;
-    lastStats = key;
-    statsEl.replaceChildren(...items.map(([label, value]) => {
-      const item = document.createElement('div');
-      item.className = 'flashback-stat';
-      const v = document.createElement('strong');
-      v.textContent = String(value);
-      const l = document.createElement('span');
-      l.textContent = label;
-      item.append(v, l);
-      return item;
-    }));
+  // the stats panel is kept empty: the chapters are shown with as little text as possible
+  function setStats() {
+    statsEl.replaceChildren();
   }
 
+  // subtitles only show in chapter 5; the other chapters play with no subtitle text
+  let captionsOn = false;
   let lastCaption = '';
-  function setCaption(text) {
+  function setCaption(rawText) {
+    const text = captionsOn ? rawText : '';
     if (text === lastCaption) return;
     lastCaption = text;
     captionEl.classList.remove('is-in');
@@ -535,6 +522,7 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     titleEl.classList.remove('is-in');
     void titleEl.offsetWidth;
     titleEl.classList.add('is-in');
+    captionsOn = chapter.number === 'Capítulo 5';
     lastCaption = '';
     setCaption(chapter.caption);
   }
@@ -694,15 +682,6 @@ function answersFromSources(sources) {
     image.src = option.image;
     return { label: option.label, effect: option.effect, image };
   });
-}
-
-function sourceNames(sources, field) {
-  const names = sources
-    .filter((s) => s[field] && s[field].length)
-    .map((s) => (s.experience ? `«${s.experience.title}»` : 'otra experiencia'));
-  if (!names.length) return 'la experiencia';
-  if (names.length === 1) return names[0];
-  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
