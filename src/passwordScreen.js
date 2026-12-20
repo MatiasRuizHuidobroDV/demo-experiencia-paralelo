@@ -55,6 +55,7 @@ let active = null; // current pending request: {screen,input,onSuccess,onCancel,
 const MORSE_SOUND_URL = new URL('./sound/MorseParalelo.wav', import.meta.url).href;
 let morseAudio = null;
 let morseGestureArmed = false;
+let morsePlaying = false; // true from 'playing' until pause/ended/error; not `paused`, which a blocked play() can leave unreliable
 let morseVolume = 0.5; // 0..1, starts at half; set by the volume slider; kept across shows
 
 function getMorseAudio() {
@@ -64,7 +65,13 @@ function getMorseAudio() {
     morseAudio.preload = 'auto';
     morseAudio.volume = morseVolume;
     // once it is audibly playing, no more retries are needed
-    morseAudio.addEventListener('playing', disarmMorseGesture);
+    morseAudio.addEventListener('playing', () => {
+      morsePlaying = true;
+      disarmMorseGesture();
+    });
+    ['pause', 'ended', 'emptied', 'error'].forEach((type) => {
+      morseAudio.addEventListener(type, () => { morsePlaying = false; });
+    });
   }
   return morseAudio;
 }
@@ -92,7 +99,7 @@ function bindVolumeSlider(screen) {
 // and whether they do varies per visit. So while the screen is up and the loop
 // is not yet audibly playing, every gesture / focus / tab-visible retries play().
 // Listeners are only removed once the audio reports `playing`.
-const MORSE_RETRY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'click'];
+const MORSE_RETRY_EVENTS = ['pointerdown', 'mousedown', 'keydown', 'touchend', 'click'];
 
 function disarmMorseGesture() {
   if (!morseGestureArmed) return;
@@ -119,12 +126,13 @@ function onMorseRetry() {
 function startMorse() {
   const audio = getMorseAudio();
   if (!audio) return;
-  if (!audio.paused) return; // already playing or starting
+  if (morsePlaying) return; // already audibly playing
   armMorseGesture();
   try {
     const playing = audio.play();
-    if (playing && typeof playing.catch === 'function') {
-      playing.catch(() => { /* blocked: stays armed, retried on the next gesture */ });
+    if (playing && typeof playing.then === 'function') {
+      playing.then(() => { /* playing handler disarms the retries */ },
+        () => { /* blocked: stays armed, retried on the next gesture */ });
     }
   } catch { /* stays armed */ }
 }
@@ -132,6 +140,7 @@ function startMorse() {
 function stopMorse() {
   disarmMorseGesture();
   stopMorseCue();
+  morsePlaying = false;
   if (!morseAudio) return;
   morseAudio.pause();
   morseAudio.currentTime = 0;

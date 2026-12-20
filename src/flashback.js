@@ -17,6 +17,10 @@ const TEAL = '#00adc8';
 const RED = '#e7503b';
 const QWERTY_ROWS = ['qwertyuiop', 'asdfghjklñ', 'zxcvbnm'];
 const BURST_MS = 180;
+// recap chapters (mouse, keys, profile, answers) play at this fraction of their base length
+const RECAP_PACE = 0.6;
+// the painting is fully built at this fraction of the transformation chapter; the rest holds it
+const ART_DONE = 0.9;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
@@ -104,11 +108,14 @@ export async function playFlashback({ overlay, data, sources, features, profile,
     draw: (t) => drawTransformChapter(t)
   });
 
-  // Stretch every chapter by the same factor so the flashback lasts as long as the narration.
+  // The narration is the clock. The recap chapters run at a brisk pace, and the transformation
+  // chapter takes whatever is left of the narration, so the painting is finished when it ends.
   if (narrationTotalMs) {
-    const baseTotal = chapters.reduce((sum, c) => sum + c.duration, 0);
-    const scale = narrationTotalMs / baseTotal;
-    chapters.forEach((c) => { c.duration = Math.round(c.duration * scale); });
+    const transform = chapters[chapters.length - 1];
+    const recap = chapters.slice(0, -1);
+    recap.forEach((c) => { c.duration = Math.round(c.duration * RECAP_PACE); });
+    const recapTotal = recap.reduce((sum, c) => sum + c.duration, 0);
+    transform.duration = Math.max(Math.round(transform.duration * 0.6), Math.round(narrationTotalMs - recapTotal));
   }
 
   // ---- chapter 1: mouse -------------------------------------------------
@@ -415,7 +422,7 @@ export async function playFlashback({ overlay, data, sources, features, profile,
   ];
 
   function drawTransformChapter(t) {
-    const u = reduced ? 1 : t;
+    const u = reduced ? 1 : clamp(t / ART_DONE, 0, 1);
     const { s, ox, oy } = compFit();
     const layout = keyboardLayout();
 
