@@ -4,6 +4,8 @@
   inset: 0;
   z-index: 10000;
   background: radial-gradient(ellipse at 50% 45%, #2a3243 0%, #0f1218 70%);
+  /* The noir pages hide the cursor (body.noir-page); the reveal needs it visible. */
+  cursor: default;
 }
 
 .caja-reveal canvas {

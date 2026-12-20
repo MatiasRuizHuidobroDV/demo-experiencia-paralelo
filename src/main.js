@@ -307,10 +307,14 @@ function downloadSvg() {
 }
 
 // ---- startup -------------------------------------------------------------
-// Immersive load resets progress unless returning to the carousel (?carousel=true).
+// Every fresh load asks for the password again (both kiosk and standalone pages);
+// returning to the carousel (?carousel=true) keeps the unlock.
+if (!isCarouselMode) {
+  clearPasswordScreenUnlocked();
+}
+// Immersive load also resets progress unless returning to the carousel.
 if (isImmersiveExperience && !isCarouselMode) {
   clearAllTransmediaData();
-  clearPasswordScreenUnlocked();
 }
 
 initializeApp();

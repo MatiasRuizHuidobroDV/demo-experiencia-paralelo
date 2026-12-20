@@ -61,6 +61,8 @@ function getMorseAudio() {
     morseAudio.loop = true;
     morseAudio.preload = 'auto';
     morseAudio.volume = morseVolume;
+    // once it is audibly playing, no more retries are needed
+    morseAudio.addEventListener('playing', disarmMorseGesture);
   }
   return morseAudio;
 }
@@ -84,34 +86,45 @@ function bindVolumeSlider(screen) {
   slider.addEventListener('input', () => setMorseVolume(slider.value));
 }
 
+// Autoplay policies may block the loop until the visitor interacts with the page,
+// and whether they do varies per visit. So while the screen is up and the loop
+// is not yet audibly playing, every gesture / focus / tab-visible retries play().
+// Listeners are only removed once the audio reports `playing`.
+const MORSE_RETRY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'click'];
+
 function disarmMorseGesture() {
   if (!morseGestureArmed) return;
   morseGestureArmed = false;
-  document.removeEventListener('pointerdown', onMorseGesture, true);
-  document.removeEventListener('keydown', onMorseGesture, true);
-  document.removeEventListener('touchstart', onMorseGesture, true);
+  MORSE_RETRY_EVENTS.forEach((type) => document.removeEventListener(type, onMorseRetry, true));
+  window.removeEventListener('focus', onMorseRetry);
+  document.removeEventListener('visibilitychange', onMorseRetry);
 }
 
-function onMorseGesture() {
-  disarmMorseGesture();
-  if (active && !active.settled) startMorse();
+function armMorseGesture() {
+  if (morseGestureArmed) return;
+  morseGestureArmed = true;
+  MORSE_RETRY_EVENTS.forEach((type) => document.addEventListener(type, onMorseRetry, true));
+  window.addEventListener('focus', onMorseRetry);
+  document.addEventListener('visibilitychange', onMorseRetry);
+}
+
+function onMorseRetry() {
+  if (!active || active.settled) { disarmMorseGesture(); return; }
+  if (document.visibilityState === 'hidden') return;
+  startMorse();
 }
 
 function startMorse() {
   const audio = getMorseAudio();
   if (!audio) return;
-  let playing;
-  try { playing = audio.play(); } catch { playing = null; }
-  if (playing && typeof playing.then === 'function') {
-    // autoplay blocked until the user interacts: retry on the first gesture
-    playing.then(disarmMorseGesture, () => {
-      if (morseGestureArmed || !active || active.settled) return;
-      morseGestureArmed = true;
-      document.addEventListener('pointerdown', onMorseGesture, true);
-      document.addEventListener('keydown', onMorseGesture, true);
-      document.addEventListener('touchstart', onMorseGesture, true);
-    });
-  }
+  if (!audio.paused) return; // already playing or starting
+  armMorseGesture();
+  try {
+    const playing = audio.play();
+    if (playing && typeof playing.catch === 'function') {
+      playing.catch(() => { /* blocked: stays armed, retried on the next gesture */ });
+    }
+  } catch { /* stays armed */ }
 }
 
 function stopMorse() {
