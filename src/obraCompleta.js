@@ -11,6 +11,7 @@ import { blendProfiles } from './cisnesProfile.js';
 import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import { startBubbleParticles } from './bubbleParticles.js';
+import narrationUrl from './sound/narracion_puno_paralelo.mp3?url';
 
 // Particles sit behind the page: the artwork panel and the card are opaque and stay clean.
 startBubbleParticles();
@@ -149,13 +150,15 @@ async function runFlashback() {
   if (flashbackRunning || !current || !current.hasData) return;
   flashbackRunning = true;
   if (buildAnimationCancel) buildAnimationCancel();
+  const narration = new Audio(narrationUrl);
   const { skipped } = await playFlashback({
     overlay: flashbackOverlay,
     data: current.data,
     sources: current.sources,
     features: current.features,
     profile: current.profile,
-    composition: current.composition
+    composition: current.composition,
+    narration
   });
   // the flashback ends on the full painting; a skip gets the quick build animation instead
   revealArt({ animate: skipped });

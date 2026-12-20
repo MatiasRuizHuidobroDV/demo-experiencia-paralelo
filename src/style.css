@@ -285,91 +285,6 @@
     gap: 12px;
     margin-top: 18px;
   }
-  /* ---- Audio controls (audioControl.js injects markup) ------------------ */
-  .audio-controls {
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    background: rgba(10, 10, 13, 0.75);
-    border: 1px solid rgba(180, 165, 145, 0.15);
-    border-radius: 6px;
-    backdrop-filter: blur(6px);
-    opacity: 0;
-    transition: opacity 0.4s ease;
-    pointer-events: none;
-    font-family: var(--font-mono);
-  }
-
-  .audio-controls.is-shown {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .audio-btn {
-    background: transparent;
-    border: 1px solid var(--color-noir-border);
-    color: var(--color-noir-warm);
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    transition: all 0.3s ease;
-    font-family: var(--font-mono);
-    padding: 0;
-  }
-
-  .audio-btn:hover {
-    border-color: var(--color-noir-border-strong);
-    color: var(--color-noir-warm-strong);
-  }
-
-  .audio-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 60px;
-    height: 3px;
-    background: var(--color-noir-border);
-    border-radius: 2px;
-    outline: none;
-    cursor: pointer;
-  }
-
-  .audio-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--color-noir-warm);
-    cursor: pointer;
-  }
-
-  .audio-slider::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--color-noir-warm);
-    border: none;
-    cursor: pointer;
-  }
-
-  .audio-time {
-    font-size: 11px;
-    color: rgba(200, 185, 165, 0.5);
-    min-width: 32px;
-    text-align: center;
-    letter-spacing: 0.05em;
-  }
-
   .galaxy-transition-overlay {
     position: fixed;
     inset: 0;
@@ -612,6 +527,14 @@
     top: 1.25rem;
     right: 1.25rem;
     z-index: 1;
+  }
+
+  .flashback-audio {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    transform: translate(-50%, -50%);
   }
 }
 

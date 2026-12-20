@@ -10,11 +10,8 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
   </head>
   <body class="kiosk-page">
-    <!-- Intro fullscreen (no autoplay; click to play). Static logo on dark until click; then the
-         logo video is keyed (white removed) onto #introKeyCanvas by src/introKeyer.js. -->
+    <!-- Intro fullscreen: static logo on dark; a click continues. -->
     <div id="fullscreen-intro" class="fullscreen-overlay">
-      <video id="introVideo" class="fullscreen-video intro-source" muted playsinline preload="auto" aria-hidden="true"></video>
-      <canvas id="introKeyCanvas" class="fullscreen-video intro-key-canvas" aria-hidden="true"></canvas>
       <div class="fullscreen-prompt">
         <img class="intro-logo" src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo" />
         <p>Haz click para comenzar</p>
@@ -44,6 +41,19 @@
         spellcheck="false"
       />
       <span class="sr-only">Ingresa tu contraseña</span>
+      <label class="password-volume" for="passwordScreenVolume">
+        <span class="password-volume-label">Volumen</span>
+        <input
+          id="passwordScreenVolume"
+          class="password-volume-slider"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="1"
+          aria-label="Volumen del audio"
+        />
+      </label>
     </div>
 
     <!-- PrepareSensesScreen — transitional state after intro video (Noir-Immersive).

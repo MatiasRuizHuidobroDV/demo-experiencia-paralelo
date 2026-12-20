@@ -28,14 +28,17 @@ const span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
  * @param {object} o.features           analyzeBehavior(data)
  * @param {object} o.profile            computeBehaviorProfile(features)
  * @param {object} o.composition        generateComposition(...)
+ * @param {HTMLAudioElement} [o.narration] narration the chapters are stretched to match
  */
-export function playFlashback({ overlay, data, sources, features, profile, composition }) {
+export async function playFlashback({ overlay, data, sources, features, profile, composition, narration = null }) {
   const canvas = overlay.querySelector('.flashback-canvas');
   const chapterEl = overlay.querySelector('.flashback-chapter');
   const titleEl = overlay.querySelector('.flashback-title');
   const captionEl = overlay.querySelector('.flashback-caption');
   const statsEl = overlay.querySelector('.flashback-stats');
   const skipBtn = overlay.querySelector('.flashback-skip');
+  const audioBtn = overlay.querySelector('.flashback-audio');
+  const narrationTotalMs = narration ? await narrationDurationMs(narration) : null;
   const ctx = canvas.getContext('2d');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -89,6 +92,13 @@ export function playFlashback({ overlay, data, sources, features, profile, compo
     duration: 11000,
     draw: (t) => drawTransformChapter(t)
   });
+
+  // Stretch every chapter by the same factor so the flashback lasts as long as the narration.
+  if (narrationTotalMs) {
+    const baseTotal = chapters.reduce((sum, c) => sum + c.duration, 0);
+    const scale = narrationTotalMs / baseTotal;
+    chapters.forEach((c) => { c.duration = Math.round(c.duration * scale); });
+  }
 
   // ---- chapter 1: mouse -------------------------------------------------
   function compFit() {
@@ -479,17 +489,21 @@ export function playFlashback({ overlay, data, sources, features, profile, compo
   // ---- timeline ---------------------------------------------------------
   return new Promise((resolve) => {
     let index = 0;
-    let chapterStart = performance.now();
+    let chapterStart = 0;
     let raf = 0;
+    let started = false;
     let finished = false;
 
     const finish = (skipped) => {
       if (finished) return;
       finished = true;
       cancelAnimationFrame(raf);
+      if (narration) narration.pause();
+      if (audioBtn) audioBtn.classList.add('hidden');
       window.removeEventListener('resize', resize);
       document.removeEventListener('keydown', onKey, true);
       skipBtn.removeEventListener('click', onSkip);
+      if (audioBtn) audioBtn.removeEventListener('click', onAudioClick);
       resolve({ skipped });
     };
     const onSkip = () => finish(true);
@@ -500,18 +514,30 @@ export function playFlashback({ overlay, data, sources, features, profile, compo
       }
     };
 
+    // The timeline starts only once the narration is actually playing, so the two stay in sync.
+    const begin = () => {
+      if (started || finished) return;
+      started = true;
+      if (audioBtn) audioBtn.classList.add('hidden');
+      chapterStart = performance.now();
+      startChapter(chapters[0]);
+      raf = requestAnimationFrame(frame);
+    };
+    const onAudioClick = () => {
+      narration.play().then(begin, begin);
+    };
+
     window.addEventListener('resize', resize);
     document.addEventListener('keydown', onKey, true);
     skipBtn.addEventListener('click', onSkip);
 
     overlay.classList.remove('hidden');
     requestAnimationFrame(() => overlay.classList.add('is-visible'));
-    startChapter(chapters[0]);
 
     const frame = (now) => {
       if (finished) return;
       const chapter = chapters[index];
-      const duration = reduced ? 3000 : chapter.duration;
+      const duration = chapter.duration;
       const t = clamp((now - chapterStart) / duration, 0, 1);
 
       ctx.fillStyle = BG;
@@ -539,7 +565,32 @@ export function playFlashback({ overlay, data, sources, features, profile, compo
       }
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+
+    if (narration) {
+      narration.currentTime = 0;
+      narration.play().then(begin, () => {
+        // browsers may block sound until the visitor interacts with the page
+        if (audioBtn) {
+          audioBtn.classList.remove('hidden');
+          audioBtn.addEventListener('click', onAudioClick);
+        } else {
+          begin();
+        }
+      });
+    } else {
+      begin();
+    }
+  });
+}
+
+/** Resolves with the narration's length in ms once its metadata is known (null if unavailable). */
+function narrationDurationMs(audio) {
+  const readable = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : null);
+  if (audio.readyState >= 1) return Promise.resolve(readable());
+  return new Promise((resolve) => {
+    const done = () => resolve(readable());
+    audio.addEventListener('loadedmetadata', done, { once: true });
+    audio.addEventListener('error', done, { once: true });
   });
 }
 

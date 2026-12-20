@@ -49,6 +49,78 @@ export const DEFAULT_FADE_MS = 350;
 const boundInputs = new WeakSet();
 let active = null; // current pending request: {screen,input,onSuccess,onCancel,resolve,settled,fadeMs,trigger}
 
+// Morse hint: loops while the password screen is visible (the Morse code spells the password).
+const MORSE_SOUND_URL = new URL('./sound/MorseParalelo.wav', import.meta.url).href;
+let morseAudio = null;
+let morseGestureArmed = false;
+let morseVolume = 1; // 0..1, set by the volume slider; kept across shows
+
+function getMorseAudio() {
+  if (!morseAudio && typeof Audio === 'function') {
+    morseAudio = new Audio(MORSE_SOUND_URL);
+    morseAudio.loop = true;
+    morseAudio.preload = 'auto';
+    morseAudio.volume = morseVolume;
+  }
+  return morseAudio;
+}
+
+function setMorseVolume(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return;
+  morseVolume = Math.min(1, Math.max(0, n));
+  if (morseAudio) morseAudio.volume = morseVolume;
+}
+
+// Bind the volume slider inside the screen once (it lives in the static markup).
+const boundVolumeSliders = new WeakSet();
+function bindVolumeSlider(screen) {
+  const slider = screen && typeof screen.querySelector === 'function'
+    ? screen.querySelector('#passwordScreenVolume')
+    : null;
+  if (!slider || boundVolumeSliders.has(slider)) return;
+  boundVolumeSliders.add(slider);
+  slider.value = String(morseVolume);
+  slider.addEventListener('input', () => setMorseVolume(slider.value));
+}
+
+function disarmMorseGesture() {
+  if (!morseGestureArmed) return;
+  morseGestureArmed = false;
+  document.removeEventListener('pointerdown', onMorseGesture, true);
+  document.removeEventListener('keydown', onMorseGesture, true);
+  document.removeEventListener('touchstart', onMorseGesture, true);
+}
+
+function onMorseGesture() {
+  disarmMorseGesture();
+  if (active && !active.settled) startMorse();
+}
+
+function startMorse() {
+  const audio = getMorseAudio();
+  if (!audio) return;
+  let playing;
+  try { playing = audio.play(); } catch { playing = null; }
+  if (playing && typeof playing.then === 'function') {
+    // autoplay blocked until the user interacts: retry on the first gesture
+    playing.then(disarmMorseGesture, () => {
+      if (morseGestureArmed || !active || active.settled) return;
+      morseGestureArmed = true;
+      document.addEventListener('pointerdown', onMorseGesture, true);
+      document.addEventListener('keydown', onMorseGesture, true);
+      document.addEventListener('touchstart', onMorseGesture, true);
+    });
+  }
+}
+
+function stopMorse() {
+  disarmMorseGesture();
+  if (!morseAudio) return;
+  morseAudio.pause();
+  morseAudio.currentTime = 0;
+}
+
 // --------------------------------------------------------------------------
 // storage helpers (safe in private-mode / disabled storage)
 // --------------------------------------------------------------------------
@@ -231,6 +303,7 @@ function complete() {
   const ctx = active;
   if (!ctx || ctx.settled) return;
   ctx.settled = true;
+  stopMorse();
 
   const { screen, input } = ctx;
   const value = input ? input.value : '';
@@ -301,9 +374,11 @@ export function showPasswordScreen(options = {}) {
     active = { screen, input, onSuccess, onCancel, resolve, settled: false, fadeMs, trigger };
 
     attachListeners(screen, input);
+    bindVolumeSlider(screen);
     if (input) { input.value = ''; clearFeedback(input); }
 
     fadeInScreen(screen, fadeMs);
+    startMorse();
     dispatchScreenEvent('password-screen-shown', { trigger });
 
     // focus after paint
@@ -314,6 +389,7 @@ export function showPasswordScreen(options = {}) {
 /** Hide the password screen with a fade-out. */
 export function hidePasswordScreen(fadeDuration = null) {
   const screen = getScreen();
+  stopMorse();
   if (!screen) return;
   const fadeMs = typeof fadeDuration === 'number'
     ? fadeDuration
@@ -326,6 +402,7 @@ export function cancelPasswordScreen() {
   const ctx = active;
   if (!ctx) { hidePasswordScreen(); return; }
   ctx.settled = true;
+  stopMorse();
   fadeOutScreen(ctx.screen, ctx.fadeMs, () => {
     if (active === ctx) active = null;
     try { ctx.onCancel && ctx.onCancel(); } catch (err) { console.warn('passwordScreen onCancel error:', err); }

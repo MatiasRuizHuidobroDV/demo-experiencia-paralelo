@@ -1,6 +1,9 @@
 // "Cisnes reflejando elefantes": show the monitor layer at physical A5 size, then ask
 // which figures the visitor saw and save the resulting profile.
 import { getExperienceById } from './experiences.js';
+import { resumeBackgroundMusic } from './backgroundMusic.js';
+
+resumeBackgroundMusic();
 import {
   experienciaDataKey,
   experienciaCompleteKey,

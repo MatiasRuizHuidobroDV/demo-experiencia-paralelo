@@ -1,5 +1,4 @@
-// App orchestration: kiosk flow, intro video, capture, art pipeline, persistence.
-import { createIntroKeyer } from './introKeyer.js';
+// App orchestration: kiosk flow, intro screen, capture, art pipeline, persistence.
 import {
   dom,
   showIntroPanel,
@@ -22,8 +21,8 @@ import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
-import { clearAudioState } from './audioControl.js';
 import { clearPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
+import { startBackgroundMusic, resumeBackgroundMusic } from './backgroundMusic.js';
 import { triggerGalaxyTransition } from './experienceTransition.js';
 import { CAPTURE_DURATION_MS } from './constants.js';
 import {
@@ -41,12 +40,7 @@ const OUTPUT_HEIGHT = 1080;
 const FILE_NAME_PREFIX = 'kandinsky-behavior';
 const OBRA_COMPLETA_PAGE = 'obra-completa.html';
 
-const introVideoUrl = new URL('./video/PARALELO LOGO FINAL 2.mp4', import.meta.url).href;
 const introOverlay = document.getElementById('fullscreen-intro');
-const introVideo = document.getElementById('introVideo');
-const introKeyCanvas = document.getElementById('introKeyCanvas');
-const fullscreenPrompt = document.querySelector('.fullscreen-prompt');
-let introKeyer = null; // WebGL white-remover for the logo video (null → static logo fallback)
 
 let currentComposition = null;
 let currentMetadata = null;
@@ -152,6 +146,7 @@ async function handleCaptureComplete(data) {
 
 // ---- app setup -----------------------------------------------------------
 function initializeApp() {
+  resumeBackgroundMusic();
   if (isImmersiveExperience) {
     setupImmersiveApp();
   } else {
@@ -171,12 +166,12 @@ function setupDemoApp() {
 
   showIntroPanel();
 
-  // Password screen greets the user BEFORE the intro video; proceed after success.
+  // Password screen greets the user BEFORE the intro; proceed after success.
   greetWithPassword(() => {
     if (hasArtworkParam) {
       if (introOverlay) introOverlay.classList.add('ended');
     } else {
-      setupIntroVideo();
+      setupIntro();
     }
   });
 }
@@ -202,9 +197,9 @@ function setupImmersiveApp() {
 
   document.addEventListener('carousel-start', startCaptureFromCarousel);
 
-  // Password screen greets the user BEFORE the intro video; proceed after success.
+  // Password screen greets the user BEFORE the intro; proceed after success.
   greetWithPassword(() => {
-    setupIntroVideo();
+    setupIntro();
   });
 }
 
@@ -212,54 +207,27 @@ function greetWithPassword(then) {
   showPasswordScreen({
     trigger: 'app-start',
     onSuccess: () => {
+      startBackgroundMusic();
       if (then) then();
     }
   });
 }
 
-function setupIntroVideo() {
-  if (!introVideo) return;
-
-  introVideo.src = introVideoUrl;
-  introVideo.addEventListener('ended', handleIntroVideoEnded);
-  introKeyer = createIntroKeyer(introVideo, introKeyCanvas);
-
-  // Adjuntar SOLO el listener de click - NO reproducir automáticamente
-  if (introOverlay) {
-    const playHandler = async () => {
-      // No WebGL: keep the static logo and advance on click (T2 fallback).
-      if (!introKeyer) {
-        introOverlay.removeEventListener('click', playHandler);
-        handleIntroVideoEnded();
-        return;
-      }
-      try {
-        await introVideo.play();
-        if (fullscreenPrompt) fullscreenPrompt.classList.add('hidden');
-        introOverlay.classList.add('is-playing');
-        introKeyer.start();
-        introOverlay.removeEventListener('click', playHandler);
-      } catch (error) {
-        console.warn('Error playing video:', error);
-      }
-    };
-    introOverlay.addEventListener('click', playHandler);
-  }
-
-  // Cargar video pero NO reproducir
-  introVideo.load();
+// Static logo screen: a click continues to the post-intro sequence.
+function setupIntro() {
+  if (!introOverlay) return;
+  introOverlay.addEventListener('click', handleIntroClicked, { once: true });
 }
 
 let postIntroSequenceRunning = false;
 
-function handleIntroVideoEnded() {
-  if (introKeyer) introKeyer.stop();
+function handleIntroClicked() {
   if (introOverlay) introOverlay.classList.add('ended');
   void runPostIntroSequence();
 }
 
 // Post-intro transitional flow:
-//   intro video -> PrepareSensesScreen -> galaxy transition -> NoRightPathScreen -> startExperience
+//   intro click -> PrepareSensesScreen -> galaxy transition -> NoRightPathScreen -> startExperience
 // `?carousel=true` (and any path that skips the intro) skips these screens.
 async function runPostIntroSequence() {
   if (postIntroSequenceRunning) return;
@@ -342,7 +310,6 @@ function downloadSvg() {
 // Immersive load resets progress unless returning to the carousel (?carousel=true).
 if (isImmersiveExperience && !isCarouselMode) {
   clearAllTransmediaData();
-  clearAudioState();
   clearPasswordScreenUnlocked();
 }
 

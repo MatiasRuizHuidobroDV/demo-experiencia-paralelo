@@ -1,12 +1,12 @@
 // Experiencia 1 — Burbujas: four multiple-choice questions answered by popping bubbles.
 // Wrong and blank bubbles pop; the correct one advances. Pointer movement is recorded
 // across all questions and saved to the "calle" experience's slot only after the last correct answer.
-import { initAudio, showAudio, playAudio, saveAudioState, loadAudioState, seekAudio } from './audioControl.js';
 import { getExperienceById } from './experiences.js';
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
 import { startBubbleParticles } from './bubbleParticles.js';
+import { resumeBackgroundMusic } from './backgroundMusic.js';
 
-const AUDIO_URL = new URL('./audio/PROPUESTA DE AUDIO 1.mp3', import.meta.url).href;
+resumeBackgroundMusic();
 
 const EXPERIENCIA_SLOT = getExperienceById('calle').slot;
 const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
@@ -83,26 +83,6 @@ const QUESTIONS = [
   },
 ];
 
-// ---- audio ---------------------------------------------------------------
-function restoreAudioState() {
-  const restoredState = loadAudioState();
-  if (!restoredState) return;
-
-  initAudio(AUDIO_URL);
-
-  const volumeSlider = document.getElementById('audioVolumeSlider');
-  if (volumeSlider && restoredState.volume !== undefined) {
-    volumeSlider.value = restoredState.volume;
-  }
-
-  seekAudio(restoredState.time || 0);
-  showAudio();
-
-  if (restoredState.wasPlaying) {
-    playAudio();
-  }
-}
-
 // ---- persistence ---------------------------------------------------------
 function saveExperienciaData() {
   const data = {
@@ -137,14 +117,6 @@ document.addEventListener('mousemove', (event) => {
   }
 });
 
-// Leaving or hiding the page keeps the soundtrack position only; it must not
-// mark the station as complete.
-window.addEventListener('beforeunload', saveAudioState);
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) saveAudioState();
-});
-
 // ---- geometry ------------------------------------------------------------
 const quizEl = document.getElementById('quiz');
 const questionEl = document.getElementById('quizQuestion');
@@ -166,15 +138,11 @@ function measure() {
   quizEl.style.setProperty('--bubble-d', `${diameter}px`);
 }
 
-// Rectangles the bubbles bounce off: the question block and, when shown, the audio controls.
+// Rectangles the bubbles bounce off: the question block.
 function getWalls() {
   const walls = [];
-  const candidates = [questionEl, document.getElementById('audio-controls')];
-  candidates.forEach((el) => {
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) walls.push(rect);
-  });
+  const rect = questionEl.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) walls.push(rect);
   return walls;
 }
 
@@ -282,7 +250,6 @@ function popBubble(bubble) {
 function finishStation() {
   if (finished) return;
   finished = true;
-  saveAudioState();
   saveExperienciaData();
   window.location.href = NEXT_PAGE;
 }
@@ -418,7 +385,6 @@ window.addEventListener('resize', () => {
   bubbles.forEach((b) => { b.r = radius; });
 });
 
-restoreAudioState();
 startBubbleParticles();
 measure();
 renderQuestion(currentIndex);

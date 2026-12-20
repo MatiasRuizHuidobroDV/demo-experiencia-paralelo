@@ -1,6 +1,9 @@
 // Experiencia 2 — "Experiencia Culinaria": review textarea + keystroke capture.
 // Saves the "papilla" experience's data and returns to the carousel.
 import { getExperienceById } from './experiences.js';
+import { resumeBackgroundMusic } from './backgroundMusic.js';
+
+resumeBackgroundMusic();
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
 import { startBubbleParticles } from './bubbleParticles.js';
 import { showCajaReveal } from './cajaReveal.js';
