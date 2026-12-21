@@ -1,0 +1,49 @@
+/* Begin screen: the first thing a visitor sees, before the password screen (src/beginScreen.js). */
+.begin-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10005;
+  display: grid;
+  place-items: center;
+  background: var(--color-bg, #0f1218);
+  cursor: pointer;
+  transition: opacity 0.6s ease;
+}
+
+.begin-screen.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.begin-screen:focus-visible {
+  outline: 2px solid var(--color-accent, #f5b53f);
+  outline-offset: -12px;
+}
+
+.begin-screen__text {
+  margin: 0;
+  padding: 0 24px;
+  color: rgb(255 255 255 / 0.85);
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-align: center;
+  animation: begin-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes begin-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .begin-screen__text {
+    animation: none;
+  }
+}

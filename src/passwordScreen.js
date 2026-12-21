@@ -25,7 +25,7 @@
 //   (Integration point: swap DEFAULT_PASSWORD / storage for a real credential.)
 // ---------------------------------------------------------------------------
 
-import { MORSE_CUE_SYMBOLS } from './morseCueTimeline.js';
+import { MORSE_CUE_SYMBOLS, MORSE_AUDIO_DURATION_SEC } from './morseCueTimeline.js';
 
 export const PASSWORD_SCREEN_ID = 'password-screen';
 export const PASSWORD_INPUT_ID = 'passwordScreenInput';
@@ -58,7 +58,10 @@ let morseGestureArmed = false;
 let morsePlaying = false; // true from 'playing' until pause/ended/error; not `paused`, which a blocked play() can leave unreliable
 // Base level of the morse loop. The page-wide volume control (volumeControl.js) scales it.
 const MORSE_VOLUME = 0.5;
-const MORSE_START_DELAY_MS = 5000; // silence after the screen appears before the morse loop starts
+const MORSE_START_DELAY_MS = 2000; // silence after the screen appears before the morse sound and light cue start
+// The password input stays disabled until one full pass of the morse pattern has played.
+const INPUT_LOCK_MS = MORSE_START_DELAY_MS + MORSE_AUDIO_DURATION_SEC * 1000;
+let inputLockTimer = null;
 let morseStartTimer = null;
 let morseDelayDone = false; // gestures only retry the loop once the start delay has elapsed
 
@@ -124,6 +127,23 @@ function clearMorseStartTimer() {
   morseDelayDone = false;
 }
 
+function lockPasswordInput(input) {
+  clearInputLock();
+  if (!input) return;
+  input.disabled = true;
+  inputLockTimer = window.setTimeout(() => {
+    inputLockTimer = null;
+    input.disabled = false;
+    if (active && !active.settled) {
+      try { input.focus(); } catch { /* noop */ }
+    }
+  }, INPUT_LOCK_MS);
+}
+
+function clearInputLock() {
+  if (inputLockTimer !== null) { window.clearTimeout(inputLockTimer); inputLockTimer = null; }
+}
+
 function startMorse() {
   const audio = getMorseAudio();
   if (!audio) return;
@@ -140,6 +160,7 @@ function startMorse() {
 
 function stopMorse() {
   clearMorseStartTimer();
+  clearInputLock();
   disarmMorseGesture();
   stopMorseCue();
   morsePlaying = false;
@@ -155,7 +176,7 @@ function stopMorse() {
 // audio is not playing (e.g. autoplay still blocked).
 // --------------------------------------------------------------------------
 const MORSE_LETTER_GAP_SEC = 0.7; // silence this long before a symbol starts a new letter
-const MORSE_CUE_REVEAL_MS = 30000; // the visual cue fades in this long after the screen appears
+const MORSE_CUE_REVEAL_MS = MORSE_START_DELAY_MS; // the visual cue appears together with the sound
 const cueBound = new WeakSet();
 let cueBox = null;        // the cue row element
 let cueEls = [];          // one element per symbol, in MORSE_CUE_SYMBOLS order
@@ -485,6 +506,7 @@ export function showPasswordScreen(options = {}) {
     attachListeners(screen, input);
     bindMorseCue(screen);
     if (input) { input.value = ''; clearFeedback(input); }
+    lockPasswordInput(input);
 
     fadeInScreen(screen, fadeMs);
     scheduleMorseStart(MORSE_START_DELAY_MS);

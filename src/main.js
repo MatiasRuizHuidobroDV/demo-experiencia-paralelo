@@ -26,6 +26,7 @@ import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
 import { clearPasswordScreenUnlocked, isPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
+import { showBeginScreen } from './beginScreen.js';
 import { startBackgroundMusic, resumeBackgroundMusic, stopBackgroundMusic } from './backgroundMusic.js';
 import { defineView, goTo, onRestart } from './router.js';
 import { triggerGalaxyTransition } from './experienceTransition.js';
@@ -204,13 +205,16 @@ function restartExperience() {
   });
 }
 
+// Click-to-begin first, then the password screen; `then` runs after the password is accepted.
 function greetWithPassword(then) {
-  showPasswordScreen({
-    trigger: 'app-start',
-    onSuccess: () => {
-      startBackgroundMusic();
-      if (then) then();
-    }
+  showBeginScreen().then(() => {
+    showPasswordScreen({
+      trigger: 'app-start',
+      onSuccess: () => {
+        startBackgroundMusic();
+        if (then) then();
+      }
+    });
   });
 }
 
