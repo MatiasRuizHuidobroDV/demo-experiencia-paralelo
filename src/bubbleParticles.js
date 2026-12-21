@@ -21,13 +21,16 @@ function hexToRgb(hex) {
 
 // zIndex 0 (default) puts the layer behind page content; pass a higher value to draw it
 // above a background video or overlay that comes earlier in the page.
+// parent: mount the canvas inside this element instead of <body> (e.g. a full-screen overlay).
 // Returns stop(): removes the layer and its listeners (views call it when they unmount).
-export function startBubbleParticles({ zIndex = 0 } = {}) {
+export function startBubbleParticles({ zIndex = 0, parent = null } = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'bubble-particles';
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.zIndex = String(zIndex);
-  if (zIndex > 0) {
+  if (parent) {
+    parent.append(canvas);
+  } else if (zIndex > 0) {
     document.body.append(canvas);
   } else {
     document.body.prepend(canvas);
