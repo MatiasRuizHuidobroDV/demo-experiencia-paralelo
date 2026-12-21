@@ -1,7 +1,7 @@
 // Full-screen 3D intro shown before a station: the Paralelo box turns, the lid comes
 // off, then one side panel slides up its rails and uncovers a drawer. The lid has to
 // go first: it covers the top of the dovetail slots.
-//   right end: blue drawer, stays closed ("La calle entra en la casa")
+//   right end: blue drawer, slides open ("La calle entra en la casa")
 //   left end:  red drawer, slides open  ("Cisnes reflejando elefantes")
 //   top:       lid only, the small boxes rise out and open ("Experiencia Sensorial", cajaPapilla.js)
 //
@@ -35,7 +35,7 @@ const LID_SHIFT = 55;
 
 // `dir` is the end being opened along x; `slide` is how far its drawer comes out.
 const VARIANTS = {
-  right: { dir: 1, slide: 0, duration: 0, label: 'muestra un cajón azul' },
+  right: { dir: 1, slide: 65, duration: 1.4, label: 'muestra un cajón azul' },
   left: { dir: -1, slide: 65, duration: 1.4, label: 'muestra un cajón rojo' },
   top: { dir: 1, label: 'muestra dos cajas pequeñas: una para oler y otra para saborear' }
 };

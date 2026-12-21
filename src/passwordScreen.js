@@ -29,7 +29,7 @@ import { MORSE_CUE_SYMBOLS } from './morseCueTimeline.js';
 
 export const PASSWORD_SCREEN_ID = 'password-screen';
 export const PASSWORD_INPUT_ID = 'passwordScreenInput';
-export const PASSWORD_SCREEN_TEXT = 'Ingresa tu contraseña';
+export const PASSWORD_SCREEN_TEXT = 'Descifrá el código secreto';
 
 // persistence (localStorage + sessionStorage, transmedia flow)
 export const PASSWORD_SCREEN_STORAGE_KEY = 'passwordScreenUnlocked';
