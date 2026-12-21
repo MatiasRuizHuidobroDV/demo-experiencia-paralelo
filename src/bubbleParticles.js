@@ -21,6 +21,7 @@ function hexToRgb(hex) {
 
 // zIndex 0 (default) puts the layer behind page content; pass a higher value to draw it
 // above a background video or overlay that comes earlier in the page.
+// Returns stop(): removes the layer and its listeners (views call it when they unmount).
 export function startBubbleParticles({ zIndex = 0 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'bubble-particles';
@@ -88,6 +89,7 @@ export function startBubbleParticles({ zIndex = 0 } = {}) {
 
   let time = 0;
   let last = performance.now();
+  let rafId = 0;
 
   function draw(elapsed) {
     ctx.clearRect(0, 0, W, H);
@@ -139,7 +141,7 @@ export function startBubbleParticles({ zIndex = 0 } = {}) {
     last = now;
     step(dt);
     draw(time);
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
 
   window.addEventListener('resize', resize);
@@ -147,6 +149,12 @@ export function startBubbleParticles({ zIndex = 0 } = {}) {
   if (reducedMotion) {
     draw(0);
   } else {
-    requestAnimationFrame(frame);
+    rafId = requestAnimationFrame(frame);
   }
+
+  return function stop() {
+    cancelAnimationFrame(rafId);
+    window.removeEventListener('resize', resize);
+    canvas.remove();
+  };
 }

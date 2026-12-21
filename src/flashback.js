@@ -379,13 +379,6 @@ export async function playFlashback({ overlay, data, sources, features, profile,
         ctx.fillStyle = 'rgba(255,255,255,0.06)';
         ctx.fillRect(x, top, cardW, cardH);
       }
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#fff';
-      ctx.font = '600 18px Poppins, Inter, sans-serif';
-      ctx.fillText(answer.label, x + cardW / 2, top + cardH + 30);
-      ctx.fillStyle = 'rgba(255,255,255,0.6)';
-      ctx.font = '400 14px Poppins, Inter, sans-serif';
     });
     ctx.restore();
   }

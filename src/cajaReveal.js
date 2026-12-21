@@ -132,7 +132,7 @@ function animateEnd({ lid, ends }, side) {
   return {
     end: slideOut[1],
     // Follows the panel as it rises, and goes once it has stopped.
-    labels: [{ text: OPEN_LABEL, anchor: panel, offset: new THREE.Vector3(0, 60, 0), at: RISE[0], until: RISE[1] }],
+    labels: [{ text: OPEN_LABEL, fixed: true, at: RISE[0], until: RISE[1] }],
     update(time) {
       const lidUp = progress(time, LID_UP);
       const rise = progress(time, RISE);
@@ -155,7 +155,7 @@ function animateEnd({ lid, ends }, side) {
   };
 }
 
-function createOverlay(label, notice) {
+function createOverlay(label) {
   const overlay = document.createElement('div');
   overlay.className = 'caja-reveal';
   overlay.setAttribute('role', 'dialog');
@@ -165,29 +165,18 @@ function createOverlay(label, notice) {
     <p class="caja-reveal-status">Cargando…</p>
     <button type="button" class="caja-reveal-btn">Continuar</button>
   `;
-  if (notice?.length) {
-    const panel = document.createElement('div');
-    panel.className = 'caja-reveal-notice';
-    for (const text of notice) {
-      const paragraph = document.createElement('p');
-      paragraph.textContent = text;
-      panel.append(paragraph);
-    }
-    overlay.append(panel);
-  }
   return overlay;
 }
 
 /**
  * Shows the reveal screen. Resolves when the visitor leaves it, or right away if
  * WebGL or the models are unavailable so the experience is never blocked.
- * @param {{ side?: 'right' | 'left' | 'top', notice?: string[] }} [options] which part of the
- *   box opens, and optional instruction paragraphs shown on the reveal screen
+ * @param {{ side?: 'right' | 'left' | 'top' }} [options] which part of the box opens
  * @returns {Promise<void>}
  */
-export function showCajaReveal({ side = 'right', notice } = {}) {
+export function showCajaReveal({ side = 'right' } = {}) {
   const { dir, label } = VARIANTS[side];
-  const overlay = createOverlay(label, notice);
+  const overlay = createOverlay(label);
   const button = overlay.querySelector('button');
   const status = overlay.querySelector('.caja-reveal-status');
   document.body.append(overlay);
@@ -235,12 +224,13 @@ export function showCajaReveal({ side = 'right', notice } = {}) {
       let elapsed = reducedMotion ? end : 0;
 
       // An anchor is a box-local point, or a 3D object that moves (its world position is used).
-      const tags = labels.map(({ text, anchor, offset, at, until = Infinity }) => {
+      // `fixed` labels stay at a fixed spot on screen (top middle, see caja.css) and have no anchor.
+      const tags = labels.map(({ text, anchor, offset, at, until = Infinity, fixed = false }) => {
         const element = document.createElement('p');
-        element.className = 'caja-reveal-label';
+        element.className = fixed ? 'caja-reveal-label is-fixed' : 'caja-reveal-label';
         element.textContent = text;
         overlay.append(element);
-        return { element, anchor, offset, at, until };
+        return { element, anchor, offset, at, until, fixed };
       });
       const point = new THREE.Vector3();
 
@@ -260,13 +250,15 @@ export function showCajaReveal({ side = 'right', notice } = {}) {
         );
         camera.lookAt(targetX, targetY, targetZ);
         renderer.render(scene, camera);
-        tags.forEach(({ element, anchor, offset, at, until }) => {
-          if (anchor.isObject3D) anchor.getWorldPosition(point);
-          else point.copy(anchor).add(parts.box.position);
-          if (offset) point.add(offset);
-          point.project(camera);
-          element.style.left = `${(point.x + 1) * 50}%`;
-          element.style.top = `${(1 - point.y) * 50}%`;
+        tags.forEach(({ element, anchor, offset, at, until, fixed }) => {
+          if (!fixed) {
+            if (anchor.isObject3D) anchor.getWorldPosition(point);
+            else point.copy(anchor).add(parts.box.position);
+            if (offset) point.add(offset);
+            point.project(camera);
+            element.style.left = `${(point.x + 1) * 50}%`;
+            element.style.top = `${(1 - point.y) * 50}%`;
+          }
           element.classList.toggle('is-shown', elapsed >= at && elapsed < until);
         });
       };

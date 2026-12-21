@@ -164,7 +164,7 @@ export function animatePapilla({ box, lid }, base, cap) {
     end: SEE_BOTH[1],
     ambient: true, // the scent keeps moving after the sequence is over
     labels: [
-      { text: OPEN_LABEL, anchor: lid, at: LID_UP[0], until: LID_GONE[1] },
+      { text: OPEN_LABEL, fixed: true, at: LID_UP[0], until: LID_GONE[1] },
       { text: 'Para oler', at: MINT_LID[1], anchor: new THREE.Vector3(MINT_OPEN.x, 150, MINT_OPEN.z) },
       { text: 'Para saborear', at: BLUE_LID[1], anchor: new THREE.Vector3(BLUE_OPEN.x, 128, BLUE_OPEN.z) }
     ],

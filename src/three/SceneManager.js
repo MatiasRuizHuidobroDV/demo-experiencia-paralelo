@@ -45,6 +45,9 @@ export class SceneManager {
   start() {
     if (this.animating) return;
     this.animating = true;
+    // The container is display:none while another view is on screen, so a window
+    // resize in that time sees 0×0. Re-sync the size every time the scene is shown.
+    this._onResize();
     this.clock.start();
     this._animate();
   }
@@ -79,6 +82,9 @@ export class SceneManager {
   _onResize() {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
+    // Hidden (display:none) containers report 0×0: keep the last good size instead of
+    // setting a NaN aspect and a 0×0 canvas that stays blank when the menu comes back.
+    if (!w || !h) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);

@@ -19,22 +19,7 @@
   color: #fff;
 }
 
-/* Optional instructions (showCajaReveal `notice`): top-left, like the cisnes side panel. */
-.caja-reveal-notice {
-  position: absolute;
-  z-index: 1;
-  top: 24px;
-  left: 24px;
-  width: min(300px, calc(100vw - 48px));
-  color: #fff;
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.caja-reveal-notice p {
-  margin: 0 0 0.75rem;
-}
-
+/* The reveal's continue button; the instruction screen reuses it (src/instructionScreen.js). */
 .caja-reveal-btn {
   position: absolute;
   left: 50%;
@@ -90,4 +75,10 @@
 
 .caja-reveal-label.is-shown {
   opacity: 1;
+}
+
+/* Fixed labels do not follow the 3D parts: top middle of the screen. */
+.caja-reveal-label.is-fixed {
+  left: 50%;
+  top: 12vh;
 }

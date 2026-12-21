@@ -1,83 +1,92 @@
 // Experiencia 2 — "Experiencia Culinaria": review textarea + keystroke capture.
 // Saves the "papilla" experience's data and returns to the carousel.
 import { getExperienceById } from './experiences.js';
-import { resumeBackgroundMusic } from './backgroundMusic.js';
-
-resumeBackgroundMusic();
 import { experienciaDataKey, experienciaCompleteKey } from './transmediaStorage.js';
 import { startBubbleParticles } from './bubbleParticles.js';
 import { showCajaReveal } from './cajaReveal.js';
+import { goTo } from './router.js';
 
 const EXPERIENCIA_SLOT = getExperienceById('papilla').slot;
 const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
 const COMPLETE_KEY = experienciaCompleteKey(EXPERIENCIA_SLOT);
-const NEXT_PAGE = 'index.html?carousel=true';
+const NEXT_VIEW = 'menu';
 
-const reviewInput = document.getElementById('reviewInput');
-const submitBtn = document.getElementById('submitBtn');
-const charCount = document.getElementById('charCount');
-const statusMsg = document.getElementById('statusMsg');
+export function mount() {
+  const reviewInput = document.getElementById('reviewInput');
+  const submitBtn = document.getElementById('submitBtn');
+  const charCount = document.getElementById('charCount');
+  const statusMsg = document.getElementById('statusMsg');
 
-const keyEvents = [];
-const SESSION_START = performance.now();
+  const keyEvents = [];
+  const SESSION_START = performance.now();
+  let active = true;
+  let leaveTimer = 0;
 
-// ---- particles (same ambient layer as the other screens) -----------------
-startBubbleParticles({ zIndex: 1 });
+  // ---- particles (same ambient layer as the other screens) -----------------
+  const stopParticles = startBubbleParticles({ zIndex: 1 });
 
-// ---- keystroke capture ---------------------------------------------------
-function handleKeyDown(event) {
-  keyEvents.push({
-    key: event.key,
-    timestamp: performance.now() - SESSION_START,
+  // ---- keystroke capture ---------------------------------------------------
+  function handleKeyDown(event) {
+    keyEvents.push({
+      key: event.key,
+      timestamp: performance.now() - SESSION_START,
+    });
+  }
+
+  // The 3D box comes first. Keys pressed on it are not part of the visitor's review,
+  // so capture starts only once it is closed.
+  const card = reviewInput.closest('.relative');
+  card.inert = true;
+  showCajaReveal({ side: 'top' }).then(() => {
+    if (!active) return;
+    card.inert = false;
+    document.addEventListener('keydown', handleKeyDown);
   });
-}
 
-// The 3D box comes first. Keys pressed on it are not part of the visitor's review,
-// so capture starts only once it is closed.
-const card = reviewInput.closest('.relative');
-card.inert = true;
-showCajaReveal({ side: 'top' }).then(() => {
-  card.inert = false;
-  document.addEventListener('keydown', handleKeyDown);
-});
+  // ---- char count ----------------------------------------------------------
+  reviewInput.addEventListener('input', () => {
+    charCount.textContent = reviewInput.value.length;
+  });
 
-// ---- char count ----------------------------------------------------------
-reviewInput.addEventListener('input', () => {
-  charCount.textContent = reviewInput.value.length;
-});
+  // ---- persistence ---------------------------------------------------------
+  function saveExperienciaData() {
+    const data = {
+      review: reviewInput.value,
+      keyEvents,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      completedAt: new Date().toISOString(),
+    };
 
-// ---- persistence ---------------------------------------------------------
-function saveExperienciaData() {
-  const data = {
-    review: reviewInput.value,
-    keyEvents,
-    viewport: { width: window.innerWidth, height: window.innerHeight },
-    completedAt: new Date().toISOString(),
+    try {
+      localStorage.setItem(DATA_KEY, JSON.stringify(data));
+      localStorage.setItem(COMPLETE_KEY, 'true');
+    } catch (error) {
+      console.warn('Error saving experience data:', error);
+    }
+  }
+
+  function setStatus(message, color) {
+    statusMsg.textContent = message;
+    statusMsg.style.color = color;
+  }
+
+  submitBtn.addEventListener('click', () => {
+    if (!reviewInput.value.trim()) {
+      setStatus('Por favor escribe tu reseña antes de enviar.', 'rgba(231, 80, 59, 0.8)');
+      return;
+    }
+
+    document.removeEventListener('keydown', handleKeyDown);
+    submitBtn.disabled = true;
+    saveExperienciaData();
+
+    leaveTimer = setTimeout(() => goTo(NEXT_VIEW), 800);
+  });
+
+  return () => {
+    active = false;
+    clearTimeout(leaveTimer);
+    document.removeEventListener('keydown', handleKeyDown);
+    stopParticles();
   };
-
-  try {
-    localStorage.setItem(DATA_KEY, JSON.stringify(data));
-    localStorage.setItem(COMPLETE_KEY, 'true');
-  } catch (error) {
-    console.warn('Error saving experience data:', error);
-  }
 }
-
-function setStatus(message, color) {
-  statusMsg.textContent = message;
-  statusMsg.style.color = color;
-}
-
-submitBtn.addEventListener('click', () => {
-  if (!reviewInput.value.trim()) {
-    setStatus('Por favor escribe tu reseña antes de enviar.', 'rgba(231, 80, 59, 0.8)');
-    return;
-  }
-
-  document.removeEventListener('keydown', handleKeyDown);
-  saveExperienciaData();
-
-  setTimeout(() => {
-    window.location.href = NEXT_PAGE;
-  }, 800);
-});

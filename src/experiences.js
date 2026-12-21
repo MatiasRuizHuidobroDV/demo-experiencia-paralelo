@@ -1,8 +1,8 @@
 // Registry of the four transmedia experiences — the single source of truth for their
-// ids, numbers, artwork, pages, storage slots and flags. No other module should use
+// ids, numbers, artwork, views, storage slots and flags. No other module should use
 // bare 0–3 literals for an experience.
 //
-// Storage keys and page filenames are NOT renamed: `experiencia_{slot}_data` and
+// Storage keys are NOT renamed: `experiencia_{slot}_data` and
 // `experiencia_{slot}_complete` (see transmediaStorage.js) keep the stored data valid.
 //
 // Array order = carousel display order (top to bottom when scrolling down).
@@ -20,7 +20,7 @@ const img = (file) => new URL(`./img/${file}`, import.meta.url).href;
  * @property {string}  author
  * @property {string}  year
  * @property {string}  image         URL of the painting used on the card.
- * @property {string}  page          HTML page the card opens.
+ * @property {string}  view          View the card opens (src/router.js).
  * @property {boolean} passwordGated true → password screen before opening.
  * @property {boolean} finale        true → locked until every other experience is complete;
  *                                  it opens the final artwork and records no data.
@@ -36,7 +36,7 @@ export const EXPERIENCES = Object.freeze([
     author: 'Remedios Varo',
     year: '1958',
     image: img('PAPILLA ESTELAR EXPERIENCIA 3.jpg.jpeg'),
-    page: 'experiencia2.html',
+    view: 'experiencia2',
     passwordGated: false,
     finale: false,
   },
@@ -48,7 +48,7 @@ export const EXPERIENCES = Object.freeze([
     author: 'Umberto Boccioni',
     year: '1911',
     image: img('LA CALLE ENTRA EN LA CASA EXPERIENCIA2.jpg.jpeg'),
-    page: 'experiencia1.html', // continues to burbujas.html
+    view: 'experiencia1', // continues to the burbujas view
     passwordGated: true,
     finale: false,
   },
@@ -60,7 +60,7 @@ export const EXPERIENCES = Object.freeze([
     author: 'Salvador Dalí',
     year: '1937',
     image: img('CISNES REFLEJADOS COMO ELEFANTES EXPERIENCIA 4.jpg.jpeg'),
-    page: 'cisnes.html',
+    view: 'cisnes',
     passwordGated: false,
     finale: false,
   },
@@ -72,7 +72,7 @@ export const EXPERIENCES = Object.freeze([
     author: 'Giorgio de Chirico',
     year: '1911',
     image: img('EL ENIGMA DE LA HORA EXPERIENCIA.jpg.jpeg'),
-    page: 'obra-completa.html', // flashback + final artwork
+    view: 'obraCompleta', // flashback + final artwork
     passwordGated: false,
     finale: true,
   },

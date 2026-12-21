@@ -7,8 +7,7 @@ import {
 } from './passwordScreen.js';
 import { clearAllTransmediaData, isExperienciaComplete, isExperienciaLocked } from './transmediaStorage.js';
 import { getExperienceBySlot } from './experiences.js';
-
-const HOME_PAGE = 'index.html';
+import { goTo, requestRestart } from './router.js';
 const LOCKED_HINT = 'Completa las otras experiencias para desbloquearla';
 const CAROUSEL_WRAPPER_SELECTOR = '.carousel-3d-wrapper';
 // Noir-Immersive: dark background only — no background video.
@@ -44,7 +43,7 @@ export class MenuCarousel {
       resetBtn.addEventListener('click', () => {
         clearAllTransmediaData();
         clearPasswordScreenUnlocked();
-        window.location.href = HOME_PAGE;
+        requestRestart();
       });
     }
 
@@ -212,6 +211,6 @@ export class MenuCarousel {
   }
 
   _navigateToExperience(experience) {
-    window.location.href = experience.page;
+    goTo(experience.view);
   }
 }

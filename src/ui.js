@@ -10,8 +10,9 @@ const resultPanel = document.getElementById('result-panel');
 const captureStatus = document.getElementById('capture-status');
 const captureTime = document.getElementById('capture-time');
 const captureFill = document.getElementById('capture-fill');
-const canvas = document.getElementById('artCanvas');
-const ctx = canvas.getContext('2d');
+// The art canvas: #artCanvas in demo.html; the final-artwork view binds its own with bindArtCanvas().
+let canvas = document.getElementById('artCanvas');
+let ctx = canvas ? canvas.getContext('2d') : null;
 
 // transitional screens inserted after the intro video
 const prepareSensesScreen = document.getElementById('prepare-senses-screen');
@@ -24,6 +25,7 @@ let logicalSize = { w: 0, h: 0, dpr: 1 };
 const canvasResizeListeners = new Set();
 
 function fitCanvasToViewport() {
+  if (!canvas) return;
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const w = Math.max(320, Math.floor(window.innerWidth));
   const h = Math.max(240, Math.floor(window.innerHeight));
@@ -71,6 +73,20 @@ export const dom = {
   noRightPathScreen
 };
 
+/**
+ * Use `element` as the art canvas (fitted to the viewport like #artCanvas), or pass null
+ * when the view that owns it goes away.
+ * @returns {CanvasRenderingContext2D|null}
+ */
+export function bindArtCanvas(element) {
+  canvas = element || null;
+  ctx = canvas ? canvas.getContext('2d') : null;
+  dom.canvas = canvas;
+  dom.ctx = ctx;
+  fitCanvasToViewport();
+  return ctx;
+}
+
 // let other modules refit when needed
 export function fitCanvasToViewportExport() { fitCanvasToViewport(); }
 
@@ -105,6 +121,7 @@ export function setCaptureProgress(percent) {
 }
 
 export function clearCanvas() {
+  if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 

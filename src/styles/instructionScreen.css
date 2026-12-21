@@ -1,0 +1,23 @@
+/* Instruction screen between the box reveal and a station (src/instructionScreen.js). */
+.instruction-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, #2a3243 0%, #0f1218 70%);
+  /* The noir pages hide the cursor (body.noir-page); this screen needs it visible. */
+  cursor: default;
+}
+
+.instruction-screen-text {
+  width: min(560px, calc(100vw - 48px));
+  color: #fff;
+  font: 400 1.25rem/1.6 'Poppins', sans-serif;
+  text-align: center;
+}
+
+.instruction-screen-text p {
+  margin: 0 0 1rem;
+}

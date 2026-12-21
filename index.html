@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
@@ -112,45 +112,6 @@
       <button type="button" class="advance-arrow" aria-label="Continuar"><svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3l10 6 10-6"></path></svg></button>
     </section>
 
-    <div class="app" id="main-app">
-      <header>
-        <div class="hero">
-          <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
-          <p>Tu comportamiento se convierte en una obra abstracta única.</p>
-        </div>
-      </header>
-
-      <main>
-        <section class="panel" id="intro-panel">
-          <p>En lugar de dibujar, la obra emerge de tu movimiento y ritmo.</p>
-          <button id="startButton" class="primary" type="button">Comenzar</button>
-        </section>
-
-        <section class="panel hidden" id="capture-panel">
-          <p id="capture-status">Preparando captura…</p>
-          <div class="meter">
-            <div class="meter-fill" id="capture-fill"></div>
-          </div>
-          <p>Tiempo restante: <span id="capture-time">30</span>s</p>
-        </section>
-
-        <section class="panel hidden" id="processing-panel">
-          <p>Analizando comportamiento...</p>
-        </section>
-
-        <section class="panel hidden" id="result-panel">
-          <div class="canvas-wrapper">
-            <canvas id="artCanvas" width="1000" height="800"></canvas>
-          </div>
-          <div class="controls">
-            <button id="downloadPng" class="secondary" type="button">Descargar PNG</button>
-            <button id="downloadSvg" class="secondary" type="button">Descargar SVG</button>
-            <button id="restartButton" class="ghost" type="button">Nueva sesión</button>
-          </div>
-        </section>
-      </main>
-    </div>
-
     <div id="menu-carousel-section" class="menu-carousel-section hidden">
       <canvas id="neon-tree-canvas" class="neon-tree-canvas"></canvas>
 
@@ -189,6 +150,148 @@
         </section>
       </div>
     </div>
+
+    <!-- Station views (src/router.js). The router clones one template at a time into
+         #view-root and gives <body> the template's data-body-class, so only one station's
+         markup (and ids) is ever in the document. -->
+    <div id="view-root"></div>
+
+    <!-- Experiencia 1 — "La calle entra en la casa": only the 3D box reveal (src/cajaReveal.js), then the burbujas view. -->
+    <template id="view-experiencia1" data-body-class="noir-page"></template>
+
+    <!-- Experiencia 1 — Burbujas: four questions answered by popping bubbles (src/burbujas.js). -->
+    <template id="view-burbujas" data-body-class="burbujas-page">
+      <main class="bubbles-quiz" id="quiz">
+        <h1 class="bubbles-question" id="quizQuestion" aria-live="polite"></h1>
+      </main>
+    </template>
+
+    <!-- Experiencia Culinaria: 3D box, then a review whose keystroke timing is recorded (src/experiencia2.js). -->
+    <template id="view-experiencia2" data-body-class="kiosk-page min-h-screen">
+      <!-- the wrapper is `.relative` on purpose: experiencia2.js locks it (inert) while the 3D box opens -->
+      <main class="relative z-[2] flex w-[min(680px,100%)] flex-col items-center text-center">
+        <h1 class="text-[clamp(1.6rem,3vw,2.4rem)] tracking-[-0.03em] text-text">Experiencia Culinaria</h1>
+
+        <div class="mt-10 w-full text-left">
+          <textarea
+            id="reviewInput"
+            class="min-h-[200px] w-full resize-y rounded-[var(--radius-panel)] border border-border-strong bg-surface-soft p-4 text-base leading-[1.7] text-text outline-none transition-[border-color] duration-200 placeholder:text-white/30 focus:border-accent"
+            placeholder="Escribe aquí tu opinión sobre la experiencia culinaria... El sabor, los ingredientes, el maridaje, el ambiente..."
+            maxlength="2000"
+          ></textarea>
+          <div class="mt-1.5 text-right text-[0.8rem] text-white/45"><span id="charCount">0</span> / 2000</div>
+        </div>
+
+        <div class="mt-8 flex justify-center">
+          <button id="submitBtn" class="primary min-w-[180px]" type="button">Enviar reseña</button>
+        </div>
+        <p id="statusMsg" class="mt-4 min-h-[1.7em] text-[0.85rem] text-white/50" role="status"></p>
+      </main>
+    </template>
+
+    <!-- Cisnes reflejando elefantes: A5 layer at physical size, then multiple choice (src/cisnes.js). -->
+    <template id="view-cisnes" data-body-class="cisnes-page">
+      <!-- step 1: the on-screen layer, at real A5 size, for the physical sheet -->
+      <main id="cisnesView" class="cisnes-view">
+        <img id="cisnesSheet" class="cisnes-sheet" alt="Capa de líneas para superponer la hoja" draggable="false" />
+
+        <div class="cisnes-side cisnes-side-left">
+          <h1 class="cisnes-title">Cisnes reflejando elefantes</h1>
+          <p id="sizeWarning" class="cisnes-warning hidden" role="status">
+            La hoja A5 no entra en esta ventana. Usa pantalla completa.
+          </p>
+        </div>
+
+        <div class="cisnes-side cisnes-side-right">
+          <button id="continueBtn" class="primary" type="button">Ya lo vi</button>
+          <button id="calibrateBtn" class="cisnes-link" type="button">Ajustar tamaño (C)</button>
+        </div>
+
+        <div id="calibrationPanel" class="cisnes-calibration hidden" role="group" aria-label="Calibración de tamaño">
+          <p>Apoya la hoja A5 y ajusta hasta que sus bordes coincidan con el marco.</p>
+          <div class="cisnes-calibration-row">
+            <button id="smallerBtn" class="cisnes-step" type="button" aria-label="Achicar">−</button>
+            <input id="sizeSlider" type="range" min="50" max="200" step="0.25" aria-label="Escala de la imagen" />
+            <button id="biggerBtn" class="cisnes-step" type="button" aria-label="Agrandar">+</button>
+          </div>
+          <output id="sizeReadout"></output>
+          <div class="cisnes-calibration-row">
+            <button id="resetSizeBtn" class="cisnes-link" type="button">Restablecer</button>
+            <button id="closeCalibrationBtn" class="cisnes-link" type="button">Listo</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- step 2: what did you see? -->
+      <form id="cisnesForm" class="cisnes-form hidden" novalidate>
+        <fieldset>
+          <legend id="formTitle" tabindex="-1">¿Qué imágenes viste?</legend>
+          <div id="optionList" class="cisnes-options"></div>
+          <label class="cisnes-naming">
+            <span>¿Qué viste? Descríbelo con tus palabras</span>
+            <input id="namingInput" type="text" maxlength="200" autocomplete="off" />
+          </label>
+        </fieldset>
+        <div class="cisnes-actions">
+          <button id="backBtn" class="ghost" type="button">Volver a mirar</button>
+          <button id="submitBtn" class="primary" type="submit" disabled>Confirmar</button>
+        </div>
+        <p id="statusMsg" class="cisnes-status" role="status"></p>
+      </form>
+    </template>
+
+    <!-- Obra Completa: flashback + the combined artwork (src/obraCompleta.js). -->
+    <template id="view-obraCompleta" data-body-class="kiosk-page bg-none bg-[#0a0a0f]">
+      <button id="resetFullBtn" class="ghost" type="button" title="Reiniciar experiencia" aria-label="Reiniciar experiencia">↻</button>
+
+      <!-- Colour behind the glass box, so there is something for it to blur. -->
+      <div class="obra-blobs" aria-hidden="true">
+        <div class="blob blob--blue obra-blob-1"></div>
+        <div class="blob blob--pink obra-blob-2"></div>
+        <div class="blob blob--teal obra-blob-3"></div>
+      </div>
+
+      <div class="app app--glass">
+        <header>
+          <div class="hero">
+            <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />
+            <h1>Experiencia Paralelo</h1>
+            <p>Obra generada a partir de tu experiencia</p>
+          </div>
+        </header>
+
+        <main>
+          <section class="panel flex min-h-[60vh] flex-col items-center justify-center text-white/60" id="processing-panel">
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Combinando datos de todas las experiencias...</p>
+          </section>
+
+          <section class="panel hidden flex flex-col items-center" id="result-panel">
+            <div class="canvas-wrapper mx-auto w-full max-w-[1000px]">
+              <canvas id="artCanvas" width="1000" height="800"></canvas>
+            </div>
+            <div class="controls my-4">
+              <button id="downloadPng" class="secondary" type="button">Descargar PNG</button>
+              <button id="downloadSvg" class="secondary" type="button">Descargar SVG</button>
+              <button id="replayFlashback" class="secondary" type="button">Ver de nuevo cómo se creó</button>
+              <button id="restartButton" class="ghost" type="button">Volver al inicio</button>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <section id="flashback-overlay" class="flashback-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="flashbackTitle">
+        <canvas class="flashback-canvas" aria-hidden="true"></canvas>
+        <header class="flashback-header">
+          <span class="flashback-chapter"></span>
+          <h2 id="flashbackTitle" class="flashback-title"></h2>
+        </header>
+        <p class="flashback-caption" aria-live="polite"></p>
+        <div class="flashback-stats"></div>
+        <button class="flashback-skip ghost" type="button">Saltar ›</button>
+        <button class="flashback-audio secondary hidden" type="button">Activar narración</button>
+      </section>
+    </template>
 
     <script type="module" src="/src/volumeControl.js"></script>
     <script type="module" src="/src/main.js"></script>

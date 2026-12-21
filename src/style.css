@@ -152,7 +152,11 @@
 
 /* ---- Components --------------------------------------------------------- */
 @layer components {
-  /* kiosk page shell (index / demo / obra-completa) */
+  /* Station views are cloned into #view-root (src/router.js). It adds no box, so each
+     view's markup lays out as if it were a direct child of <body>, as on its old page. */
+  #view-root { display: contents; }
+
+  /* kiosk page shell (index / demo / final artwork view) */
   .kiosk-page {
     display: flex;
     align-items: center;

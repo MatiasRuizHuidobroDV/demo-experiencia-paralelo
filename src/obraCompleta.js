@@ -1,7 +1,7 @@
 // Obra Completa — merge all station data into one combined artwork, preceded by a
 // "flashback" that replays how the visitor's input became the painting.
 // Reuses the same deterministic engine as the main kiosk app.
-import { fitCanvasToViewportExport, getLogicalSize, onCanvasResize } from './ui.js';
+import { bindArtCanvas, getLogicalSize, onCanvasResize } from './ui.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
@@ -12,9 +12,7 @@ import { playFlashback, hideFlashback } from './flashback.js';
 import { EXPERIENCE_SLOTS, getExperienceBySlot } from './experiences.js';
 import { startBubbleParticles } from './bubbleParticles.js';
 import narrationUrl from './sound/Podcast.wav?url';
-
-// Particles sit behind the page: the artwork panel and the card are opaque and stay clean.
-startBubbleParticles();
+import { goTo, requestRestart } from './router.js';
 import {
   clearExperienciaData,
   clearAllTransmediaData,
@@ -25,36 +23,7 @@ import {
 const OUTPUT_WIDTH = 1920;
 const OUTPUT_HEIGHT = 1080;
 const FILE_NAME_BASE = 'obra-completa-paralelo';
-const HOME_PAGE = 'index.html';
-const CAROUSEL_PAGE = 'index.html?carousel=true';
-
-const canvas = document.getElementById('artCanvas');
-const ctx = canvas.getContext('2d');
-const processingPanel = document.getElementById('processing-panel');
-const resultPanel = document.getElementById('result-panel');
-const flashbackOverlay = document.getElementById('flashback-overlay');
-const downloadPngBtn = document.getElementById('downloadPng');
-const downloadSvgBtn = document.getElementById('downloadSvg');
-const replayBtn = document.getElementById('replayFlashback');
-const restartBtn = document.getElementById('restartButton');
-const resetFullBtn = document.getElementById('resetFullBtn');
-
-fitCanvasToViewportExport();
-
-let current = null; // { data, sources, features, profile, composition, seed }
-let buildAnimationCancel = null;
-let flashbackRunning = false;
-
-// ---- UI ------------------------------------------------------------------
-function showProcessing() {
-  processingPanel.classList.remove('hidden');
-  resultPanel.classList.add('hidden');
-}
-
-function showResult() {
-  processingPanel.classList.add('hidden');
-  resultPanel.classList.remove('hidden');
-}
+const MENU_VIEW = 'menu';
 
 // ---- data merging --------------------------------------------------------
 /**
@@ -142,125 +111,168 @@ function resolveSteer(sources) {
   return answered ? cisnesSteer(answered.selections) : NEUTRAL_STEER;
 }
 
-function revealArt({ animate }) {
-  showResult();
-  if (buildAnimationCancel) buildAnimationCancel();
-  buildAnimationCancel = null;
-  if (animate) {
-    buildAnimationCancel = animateBuildComposition(ctx, current.composition, current.composition.palette);
-  } else {
-    renderComposition(ctx, current.composition);
+  // Everything below runs per visit: the view is mounted again for the next visitor.
+  export function mount() {
+  // Particles sit behind the page: the artwork panel and the card are opaque and stay clean.
+  const stopParticles = startBubbleParticles();
+
+  const canvas = document.getElementById('artCanvas');
+  const ctx = bindArtCanvas(canvas);
+  const processingPanel = document.getElementById('processing-panel');
+  const resultPanel = document.getElementById('result-panel');
+  const flashbackOverlay = document.getElementById('flashback-overlay');
+  const downloadPngBtn = document.getElementById('downloadPng');
+  const downloadSvgBtn = document.getElementById('downloadSvg');
+  const replayBtn = document.getElementById('replayFlashback');
+  const restartBtn = document.getElementById('restartButton');
+  const resetFullBtn = document.getElementById('resetFullBtn');
+
+  let current = null; // { data, sources, features, profile, composition, seed }
+  let buildAnimationCancel = null;
+  let flashbackRunning = false;
+  let active = true;
+
+  // ---- UI ------------------------------------------------------------------
+  function showProcessing() {
+    processingPanel.classList.remove('hidden');
+    resultPanel.classList.add('hidden');
   }
-}
 
-async function runFlashback() {
-  if (flashbackRunning || !current || !current.hasData) return;
-  flashbackRunning = true;
-  if (buildAnimationCancel) buildAnimationCancel();
-  const narration = new Audio(narrationUrl);
-  const { skipped } = await playFlashback({
-    overlay: flashbackOverlay,
-    data: current.data,
-    sources: current.sources,
-    features: current.features,
-    profile: current.profile,
-    composition: current.composition,
-    narration
-  });
-  // the flashback ends on the full painting; a skip gets the quick build animation instead
-  revealArt({ animate: skipped });
-  await hideFlashback(flashbackOverlay);
-  flashbackRunning = false;
-}
+  function showResult() {
+    processingPanel.classList.add('hidden');
+    resultPanel.classList.remove('hidden');
+  }
 
-async function generateRandomArt() {
-  // nothing recorded: random seed + random profile, empty input
-  const encoder = new TextEncoder();
-  const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(Math.random().toString()));
-  const seed = Array.from(new Uint8Array(hashBuffer))
-    .reduce((acc, byte) => (acc * 256 + byte) % 2147483647, 0);
+  function revealArt({ animate }) {
+    showResult();
+    if (buildAnimationCancel) buildAnimationCancel();
+    buildAnimationCancel = null;
+    if (animate) {
+      buildAnimationCancel = animateBuildComposition(ctx, current.composition, current.composition.palette);
+    } else {
+      renderComposition(ctx, current.composition);
+    }
+  }
 
-  const rng = mulberry32(seed);
-  const profile = {
-    energy: rng(),
-    stability: rng(),
-    impulsiveness: rng(),
-    exploration: rng()
-  };
+  async function runFlashback() {
+    if (flashbackRunning || !current || !current.hasData) return;
+    flashbackRunning = true;
+    if (buildAnimationCancel) buildAnimationCancel();
+    const narration = new Audio(narrationUrl);
+    const { skipped } = await playFlashback({
+      overlay: flashbackOverlay,
+      data: current.data,
+      sources: current.sources,
+      features: current.features,
+      profile: current.profile,
+      composition: current.composition,
+      narration
+    });
+    // the flashback ends on the full painting; a skip gets the quick build animation instead
+    if (!active) return;
+    revealArt({ animate: skipped });
+    await hideFlashback(flashbackOverlay);
+    flashbackRunning = false;
+  }
 
-  const data = { mouseEvents: [], keyEvents: [] };
-  const features = analyzeBehavior(data);
-  current = { data, sources: [], features, profile, seed, hasData: false, composition: buildComposition(data, features, profile, rng) };
-  replayBtn.classList.add('hidden');
-  revealArt({ animate: true });
-}
+  async function generateRandomArt() {
+    // nothing recorded: random seed + random profile, empty input
+    const encoder = new TextEncoder();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', encoder.encode(Math.random().toString()));
+    const seed = Array.from(new Uint8Array(hashBuffer))
+      .reduce((acc, byte) => (acc * 256 + byte) % 2147483647, 0);
 
-/**
- * Recorded behaviour, mixed with the profile a station computed from the visitor's answers.
- * With nothing recorded, the answered profile stands alone.
- */
-function resolveProfile(features, data, sources) {
-  const recorded = computeBehaviorProfile(features);
-  const answered = sources.find((source) => source.profile)?.profile;
-  if (!answered) return recorded;
-  const hasEvents = data.mouseEvents.length > 0 || data.keyEvents.length > 0;
-  return hasEvents ? blendProfiles(recorded, answered) : answered;
-}
+    const rng = mulberry32(seed);
+    const profile = {
+      energy: rng(),
+      stability: rng(),
+      impulsiveness: rng(),
+      exploration: rng()
+    };
 
-async function generateCombinedArt() {
-  showProcessing();
+    const data = { mouseEvents: [], keyEvents: [] };
+    const features = analyzeBehavior(data);
+    current = { data, sources: [], features, profile, seed, hasData: false, composition: buildComposition(data, features, profile, rng) };
+    replayBtn.classList.add('hidden');
+    revealArt({ animate: true });
+  }
 
-  const { w, h } = getLogicalSize();
-  const { data, sources, loadedAny } = loadAndMergeExperienceData(w, h);
+  /**
+   * Recorded behaviour, mixed with the profile a station computed from the visitor's answers.
+   * With nothing recorded, the answered profile stands alone.
+   */
+  function resolveProfile(features, data, sources) {
+    const recorded = computeBehaviorProfile(features);
+    const answered = sources.find((source) => source.profile)?.profile;
+    if (!answered) return recorded;
+    const hasEvents = data.mouseEvents.length > 0 || data.keyEvents.length > 0;
+    return hasEvents ? blendProfiles(recorded, answered) : answered;
+  }
 
-  if (!loadedAny) {
-    await generateRandomArt();
+  async function generateCombinedArt() {
+    showProcessing();
+
+    const { w, h } = getLogicalSize();
+    const { data, sources, loadedAny } = loadAndMergeExperienceData(w, h);
+
+    if (!loadedAny) {
+      await generateRandomArt();
+      clearExperienciaData();
+      return;
+    }
+
+    const features = analyzeBehavior(data);
+    const profile = resolveProfile(features, data, sources);
+    const seed = await computeSeed(profile);
+    const rng = mulberry32(seed);
+    const composition = buildComposition(data, features, profile, rng, resolveSteer(sources));
+
+    // kept in memory, so "Ver de nuevo" still works after storage is cleared
+    current = { data, sources, features, profile, seed, composition, hasData: true };
     clearExperienciaData();
-    return;
+
+    await runFlashback();
   }
 
-  const features = analyzeBehavior(data);
-  const profile = resolveProfile(features, data, sources);
-  const seed = await computeSeed(profile);
-  const rng = mulberry32(seed);
-  const composition = buildComposition(data, features, profile, rng, resolveSteer(sources));
+  // ---- export --------------------------------------------------------------
+  function downloadPng() {
+    downloadPNG(canvas, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  }
 
-  // kept in memory, so "Ver de nuevo" still works after storage is cleared
-  current = { data, sources, features, profile, seed, composition, hasData: true };
-  clearExperienciaData();
+  function downloadSvg() {
+    if (!current) return;
+    downloadSVG(current.composition, { seed: current.seed, profile: current.profile }, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+  }
 
-  await runFlashback();
-}
-
-// ---- export --------------------------------------------------------------
-function downloadPng() {
-  downloadPNG(canvas, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-}
-
-function downloadSvg() {
-  if (!current) return;
-  downloadSVG(current.composition, { seed: current.seed, profile: current.profile }, `${FILE_NAME_BASE}-${Date.now()}`, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-}
-
-// ---- wiring --------------------------------------------------------------
-// A resize (e.g. the browser's download bubble changing the layout) clears the canvas bitmap.
-// Redraw the finished painting so it never disappears; mid-flashback the flashback redraws it itself.
-onCanvasResize(() => {
-  if (!current || !current.composition || flashbackRunning) return;
-  if (resultPanel.classList.contains('hidden')) return;
-  revealArt({ animate: false });
-});
-
-downloadPngBtn.addEventListener('click', downloadPng);
-downloadSvgBtn.addEventListener('click', downloadSvg);
-replayBtn.addEventListener('click', runFlashback);
-restartBtn.addEventListener('click', () => { window.location.href = CAROUSEL_PAGE; });
-
-if (resetFullBtn) {
-  resetFullBtn.addEventListener('click', () => {
-    clearAllTransmediaData();
-    window.location.href = HOME_PAGE;
+  // ---- wiring --------------------------------------------------------------
+  // A resize (e.g. the browser's download bubble changing the layout) clears the canvas bitmap.
+  // Redraw the finished painting so it never disappears; mid-flashback the flashback redraws it itself.
+  const unsubscribeResize = onCanvasResize(() => {
+    if (!current || !current.composition || flashbackRunning) return;
+    if (resultPanel.classList.contains('hidden')) return;
+    revealArt({ animate: false });
   });
-}
 
-generateCombinedArt();
+  downloadPngBtn.addEventListener('click', downloadPng);
+  downloadSvgBtn.addEventListener('click', downloadSvg);
+  replayBtn.addEventListener('click', runFlashback);
+  restartBtn.addEventListener('click', () => goTo(MENU_VIEW));
+
+  if (resetFullBtn) {
+    resetFullBtn.addEventListener('click', () => {
+      clearAllTransmediaData();
+      requestRestart();
+    });
+  }
+
+  generateCombinedArt();
+
+  return () => {
+    active = false;
+    if (buildAnimationCancel) buildAnimationCancel();
+    buildAnimationCancel = null;
+    unsubscribeResize();
+    bindArtCanvas(null);
+    stopParticles();
+  };
+}

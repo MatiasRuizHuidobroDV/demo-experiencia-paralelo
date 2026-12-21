@@ -1,4 +1,8 @@
-// App orchestration: kiosk flow, intro screen, capture, art pipeline, persistence.
+// App orchestration.
+//   index.html (immersive kiosk, single page): password -> intro -> transitional screens ->
+//     carousel menu -> station views -> final artwork, all switched by src/router.js so the
+//     page never reloads and fullscreen is never lost.
+//   demo.html (standalone): password -> intro -> 30 s capture -> artwork.
 import {
   dom,
   showIntroPanel,
@@ -22,11 +26,11 @@ import { renderComposition, animateBuildComposition } from './renderService.js';
 import { downloadPNG, downloadSVG } from './downloadService.js';
 import { MenuCarousel } from './menuCarousel.js';
 import { clearPasswordScreenUnlocked, isPasswordScreenUnlocked, showPasswordScreen } from './passwordScreen.js';
-import { startBackgroundMusic, resumeBackgroundMusic } from './backgroundMusic.js';
+import { startBackgroundMusic, resumeBackgroundMusic, stopBackgroundMusic } from './backgroundMusic.js';
+import { defineView, goTo, onRestart } from './router.js';
 import { triggerGalaxyTransition } from './experienceTransition.js';
 import { CAPTURE_DURATION_MS } from './constants.js';
 import {
-  areAllExperienciasComplete,
   clearAllTransmediaData,
   experienciaCompleteKey,
   experienciaDataKey,
@@ -38,7 +42,7 @@ const CAPTURE_DURATION_SECONDS = CAPTURE_DURATION_MS / 1000;
 const OUTPUT_WIDTH = 1920;
 const OUTPUT_HEIGHT = 1080;
 const FILE_NAME_PREFIX = 'kandinsky-behavior';
-const OBRA_COMPLETA_PAGE = 'obra-completa.html';
+const MENU_VIEW = 'menu';
 
 const introOverlay = document.getElementById('fullscreen-intro');
 
@@ -67,10 +71,6 @@ function saveExperienciaData(data) {
   try {
     safeStorageSet(experienciaDataKey(index), JSON.stringify(experienceData));
     safeStorageSet(experienciaCompleteKey(index), 'true');
-
-    if (areAllExperienciasComplete()) {
-      setTimeout(() => { window.location.href = OBRA_COMPLETA_PAGE; }, 1000);
-    }
   } catch (error) {
     console.warn('Error saving experience data:', error);
   }
@@ -105,11 +105,6 @@ function beginCapture() {
 }
 
 function startCapture() {
-  beginCapture();
-}
-
-function startCaptureFromCarousel() {
-  if (menuCarousel) menuCarousel.hide();
   beginCapture();
 }
 
@@ -178,29 +173,34 @@ function setupDemoApp() {
 }
 
 function setupImmersiveApp() {
-  const mainApp = document.getElementById('main-app');
-
-  dom.startButton.addEventListener('click', startCaptureFromCarousel);
-  dom.restartButton.addEventListener('click', resetImmersiveApp);
-  dom.downloadPngButton.addEventListener('click', downloadPng);
-  dom.downloadSvgButton.addEventListener('click', downloadSvg);
-
-  captureService = createCaptureService(handleCaptureComplete);
-
   menuCarousel = new MenuCarousel(EXPERIENCES);
+  defineView(MENU_VIEW, {
+    enter: () => menuCarousel.show(),
+    leave: () => menuCarousel.hide()
+  });
+  onRestart(restartExperience);
 
   if (isCarouselMode) {
     if (introOverlay) introOverlay.classList.add('ended');
-    if (mainApp) mainApp.classList.add('hidden');
-    menuCarousel.show();
+    goTo(MENU_VIEW);
     return;
   }
-
-  document.addEventListener('carousel-start', startCaptureFromCarousel);
 
   // Password screen greets the user BEFORE the intro; proceed after success.
   greetWithPassword(() => {
     setupIntro();
+  });
+}
+
+// Start over for the next visitor without reloading (a reload would end fullscreen):
+// forget this visit, close whatever view is open and show the password screen again.
+function restartExperience() {
+  clearAllTransmediaData();
+  clearPasswordScreenUnlocked();
+  stopBackgroundMusic();
+  goTo(null).then(() => {
+    if (introOverlay) introOverlay.classList.remove('ended');
+    greetWithPassword(setupIntro);
   });
 }
 
@@ -241,7 +241,7 @@ async function runPostIntroSequence() {
     return;
   }
 
-  // keep the main experience hidden underneath while transitional screens run
+  // keep the demo app hidden underneath while transitional screens run
   const mainApp = document.getElementById('main-app');
   if (mainApp) mainApp.classList.add('hidden');
 
@@ -261,19 +261,18 @@ async function runPostIntroSequence() {
 }
 
 // "startExperience" — reveal the main experience (spec flow terminal step).
-// Immersive (index): hide #main-app + show the 3D menu carousel.
+// Immersive (index): show the 3D menu carousel view.
 // Standalone demo: reveal #main-app (intro panel); `startCapture` still fires on "Comenzar".
 function startExperience() {
   if (introOverlay) introOverlay.classList.add('ended');
-  const mainApp = document.getElementById('main-app');
 
   if (!isImmersiveExperience) {
+    const mainApp = document.getElementById('main-app');
     if (mainApp) mainApp.classList.remove('hidden');
     return;
   }
 
-  if (mainApp) mainApp.classList.add('hidden');
-  if (menuCarousel) menuCarousel.show();
+  goTo(MENU_VIEW);
 }
 
 // ---- reset ---------------------------------------------------------------
@@ -286,14 +285,6 @@ function resetDemoApp() {
   hideNoRightPathScreen();
   const mainApp = document.getElementById('main-app');
   if (mainApp) mainApp.classList.remove('hidden');
-}
-
-function resetImmersiveApp() {
-  resetDemoApp();
-
-  const mainApp = document.getElementById('main-app');
-  if (mainApp) mainApp.classList.remove('hidden');
-  if (menuCarousel) menuCarousel.show();
 }
 
 // ---- export --------------------------------------------------------------
@@ -309,7 +300,7 @@ function downloadSvg() {
 
 // ---- startup -------------------------------------------------------------
 // Every fresh load asks for the password again (both kiosk and standalone pages);
-// returning to the carousel (?carousel=true) keeps the unlock.
+// ?carousel=true (a shortcut to the menu, for testing) keeps the unlock.
 if (!isCarouselMode) {
   clearPasswordScreenUnlocked();
 }
