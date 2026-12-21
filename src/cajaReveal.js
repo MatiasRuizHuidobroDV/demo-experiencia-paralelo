@@ -155,7 +155,7 @@ function animateEnd({ lid, ends }, side) {
   };
 }
 
-function createOverlay(label) {
+function createOverlay(label, notice) {
   const overlay = document.createElement('div');
   overlay.className = 'caja-reveal';
   overlay.setAttribute('role', 'dialog');
@@ -165,18 +165,29 @@ function createOverlay(label) {
     <p class="caja-reveal-status">Cargando…</p>
     <button type="button" class="caja-reveal-btn">Continuar</button>
   `;
+  if (notice?.length) {
+    const panel = document.createElement('div');
+    panel.className = 'caja-reveal-notice';
+    for (const text of notice) {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = text;
+      panel.append(paragraph);
+    }
+    overlay.append(panel);
+  }
   return overlay;
 }
 
 /**
  * Shows the reveal screen. Resolves when the visitor leaves it, or right away if
  * WebGL or the models are unavailable so the experience is never blocked.
- * @param {{ side?: 'right' | 'left' | 'top' }} [options] which part of the box opens
+ * @param {{ side?: 'right' | 'left' | 'top', notice?: string[] }} [options] which part of the
+ *   box opens, and optional instruction paragraphs shown on the reveal screen
  * @returns {Promise<void>}
  */
-export function showCajaReveal({ side = 'right' } = {}) {
+export function showCajaReveal({ side = 'right', notice } = {}) {
   const { dir, label } = VARIANTS[side];
-  const overlay = createOverlay(label);
+  const overlay = createOverlay(label, notice);
   const button = overlay.querySelector('button');
   const status = overlay.querySelector('.caja-reveal-status');
   document.body.append(overlay);

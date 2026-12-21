@@ -21,6 +21,7 @@ const PANELS = [introPanel, capturePanel, processingPanel, resultPanel].filter(B
 
 // Ensure canvas fills the full viewport and accounts for devicePixelRatio
 let logicalSize = { w: 0, h: 0, dpr: 1 };
+const canvasResizeListeners = new Set();
 
 function fitCanvasToViewport() {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
@@ -30,19 +31,34 @@ function fitCanvasToViewport() {
   // CSS sizes the canvas to its wrapper; give the wrapper the artwork's aspect
   // ratio so the whole piece is shown, scaled down without cropping or stretching
   if (canvas.parentElement) canvas.parentElement.style.aspectRatio = `${w} / ${h}`;
-  canvas.width = Math.floor(w * dpr);
-  canvas.height = Math.floor(h * dpr);
 
-  // set transform so drawing uses CSS pixel coordinates
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // assigning width/height wipes the bitmap even when the value is unchanged,
+  // so only touch it when the backing size really changed
+  const backingW = Math.floor(w * dpr);
+  const backingH = Math.floor(h * dpr);
+  const backingChanged = canvas.width !== backingW || canvas.height !== backingH;
+  if (backingChanged) {
+    canvas.width = backingW;
+    canvas.height = backingH;
+    // set transform so drawing uses CSS pixel coordinates
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
 
   // remember LOGICAL (CSS px) size; composition/art must use this, not backing-store px
   logicalSize = { w, h, dpr };
+
+  if (backingChanged) canvasResizeListeners.forEach((listener) => listener());
 }
 
 // initialize and keep in sync with window size
 fitCanvasToViewport();
 window.addEventListener('resize', fitCanvasToViewport);
+
+/** Subscribe to canvas resizes (the bitmap is cleared when it resizes, so pages must redraw). */
+export function onCanvasResize(listener) {
+  canvasResizeListeners.add(listener);
+  return () => canvasResizeListeners.delete(listener);
+}
 
 export const dom = {
   startButton,

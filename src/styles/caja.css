@@ -19,6 +19,22 @@
   color: #fff;
 }
 
+/* Optional instructions (showCajaReveal `notice`): top-left, like the cisnes side panel. */
+.caja-reveal-notice {
+  position: absolute;
+  z-index: 1;
+  top: 24px;
+  left: 24px;
+  width: min(300px, calc(100vw - 48px));
+  color: #fff;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.caja-reveal-notice p {
+  margin: 0 0 0.75rem;
+}
+
 .caja-reveal-btn {
   position: absolute;
   left: 50%;

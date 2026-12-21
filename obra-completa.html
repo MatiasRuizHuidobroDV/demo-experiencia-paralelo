@@ -12,7 +12,14 @@
   <body class="kiosk-page bg-none bg-[#0a0a0f]">
     <button id="resetFullBtn" class="ghost" type="button" title="Reiniciar experiencia" aria-label="Reiniciar experiencia">↻</button>
 
-    <div class="app">
+    <!-- Colour behind the glass box, so there is something for it to blur. -->
+    <div class="obra-blobs" aria-hidden="true">
+      <div class="blob blob--blue obra-blob-1"></div>
+      <div class="blob blob--pink obra-blob-2"></div>
+      <div class="blob blob--teal obra-blob-3"></div>
+    </div>
+
+    <div class="app app--glass">
       <header>
         <div class="hero">
           <img src="./ParaleloISO/SVG/Asset%202.svg" alt="Paralelo logo" class="brand-logo" />

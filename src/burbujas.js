@@ -24,6 +24,9 @@ const BLANK_COUNT = 4;
 const POP_MS = 250;
 const GAP = 12; // minimum clear space between bubbles and walls
 const MAX_DT = 0.05; // seconds; avoids jumps after a background tab
+const AVOID_DISTANCE = 300; // design px: wrong bubbles steer away from the cursor inside this radius
+const AVOID_ACCEL = 900; // design px/s² pushing a wrong bubble away from the cursor
+const AVOID_MAX_SPEED_FACTOR = 2.5; // cap on avoidance speed, as a multiple of the drift speed
 
 const BRAND = {
   teal: '#00adc8',
@@ -38,32 +41,20 @@ const BLANK_COLOR_ORDER = ['yellow', 'blue', 'pink', 'green', 'teal', 'red'];
 // Questions, bubble colours, starting positions (fractions of width and height) and the
 // correct letter, in one place.
 //
-// TEMPORARY: every correct answer is 'A' until the owner provides the real letters
-// (decided 2026-12-07). Change only the `correct` fields.
+// Each question's `correct` field holds the letter of its right answer.
 const QUESTIONS = [
   {
-    text: '¿En qué año escribió su manuscrito Al-Kindi?',
+    text: '¿Dónde nace la criptografía?',
     correct: 'A',
     answers: [
-      { label: 'A', color: 'red', x: 0.47, y: 0.57 },
-      { label: 'B', color: 'green', x: 0.19, y: 0.76 },
-      { label: 'C', color: 'teal', x: 0.78, y: 0.34 },
-      { label: 'D', color: 'pink', x: 0.81, y: 0.81 },
-    ],
-  },
-  {
-    text: '¿Qué buscan los criptoanalistas?',
-    correct: 'A',
-    answers: [
-      { label: 'A', color: 'blue', x: 0.51, y: 0.62 },
-      { label: 'B', color: 'yellow', x: 0.28, y: 0.39 },
-      { label: 'C', color: 'teal', x: 0.73, y: 0.39 },
-      { label: 'D', color: 'red', x: 0.68, y: 0.84 },
+      { label: 'A', color: 'green', x: 0.18, y: 0.71 },
+      { label: 'B', color: 'blue', x: 0.71, y: 0.45 },
+      { label: 'C', color: 'pink', x: 0.31, y: 0.34 },
     ],
   },
   {
     text: '¿Cuál fue una de las primeras formas de cifrado por transposición?',
-    correct: 'A',
+    correct: 'C',
     answers: [
       { label: 'A', color: 'teal', x: 0.46, y: 0.82 },
       { label: 'B', color: 'green', x: 0.83, y: 0.68 },
@@ -72,13 +63,22 @@ const QUESTIONS = [
     ],
   },
   {
-    text: '¿Dónde nace la criptografía?',
-    correct: 'A',
+    text: '¿Qué buscan los criptoanalistas?',
+    correct: 'B',
     answers: [
-      { label: 'A', color: 'green', x: 0.18, y: 0.71 },
-      { label: 'B', color: 'blue', x: 0.71, y: 0.45 },
-      { label: 'C', color: 'pink', x: 0.31, y: 0.34 },
-      { label: 'D', color: 'yellow', x: 0.51, y: 0.67 },
+      { label: 'A', color: 'blue', x: 0.51, y: 0.62 },
+      { label: 'B', color: 'yellow', x: 0.28, y: 0.39 },
+      { label: 'C', color: 'teal', x: 0.73, y: 0.39 },
+    ],
+  },
+  {
+    text: '¿Cuándo escribió su manuscrito Al-Kindi?',
+    correct: 'C',
+    answers: [
+      { label: 'A', color: 'red', x: 0.47, y: 0.57 },
+      { label: 'B', color: 'green', x: 0.19, y: 0.76 },
+      { label: 'C', color: 'teal', x: 0.78, y: 0.34 },
+      { label: 'D', color: 'pink', x: 0.81, y: 0.81 },
     ],
   },
 ];
@@ -105,7 +105,14 @@ const recordedEvents = [];
 const sessionStart = performance.now();
 let lastRecordTime = 0;
 
+let pointer = null; // cursor position in window px, or null when it has left the window
+
+document.addEventListener('mouseout', (event) => {
+  if (!event.relatedTarget) pointer = null;
+});
+
 document.addEventListener('mousemove', (event) => {
+  pointer = { x: event.clientX, y: event.clientY };
   const now = performance.now();
   if (now - lastRecordTime >= RECORD_THROTTLE_MS && recordedEvents.length < MAX_RECORDED_EVENTS) {
     lastRecordTime = now;
@@ -345,7 +352,31 @@ function collideBubbles(a, b) {
   }
 }
 
+// Wrong-answer and blank bubbles are pushed away from the cursor, so they are harder to pop.
+function applyCursorAvoidance(dt) {
+  const unit = speed / BASE_SPEED;
+  const avoidDist = AVOID_DISTANCE * unit;
+  const maxSpeed = speed * AVOID_MAX_SPEED_FACTOR;
+  const correctLabel = QUESTIONS[currentIndex].correct;
+  bubbles.forEach((b) => {
+    if (b.popping || (!b.isBlank && b.label === correctLabel)) return;
+    const dx = b.x - pointer.x;
+    const dy = b.y - pointer.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist >= avoidDist || dist === 0) return;
+    const push = AVOID_ACCEL * unit * (1 - dist / avoidDist) * dt;
+    b.vx += (dx / dist) * push;
+    b.vy += (dy / dist) * push;
+    const mag = Math.hypot(b.vx, b.vy);
+    if (mag > maxSpeed) {
+      b.vx = (b.vx / mag) * maxSpeed;
+      b.vy = (b.vy / mag) * maxSpeed;
+    }
+  });
+}
+
 function step(dt) {
+  if (!reducedMotion && pointer) applyCursorAvoidance(dt);
   if (!reducedMotion) {
     bubbles.forEach((b) => {
       b.x += b.vx * dt;

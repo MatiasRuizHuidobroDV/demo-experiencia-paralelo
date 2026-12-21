@@ -1,6 +1,7 @@
 import { escapeXml, clamp } from './utils.js';
 import { provenanceConfig } from './provenanceService.js';
 import { mulberry32 } from './behaviorAnalysis.js';
+import { drawWatermarkCanvas, watermarkSVG } from './watermark.js';
 import { planePath, lineCopies, gesturePoints, offsetPolyline, zigzagPoints } from './renderService.js';
 
 export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
@@ -12,6 +13,7 @@ export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
   const ctx = off.getContext('2d');
   // draw the source canvas scaled to target resolution
   ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, outW, outH);
+  drawWatermarkCanvas(ctx, outW, outH);
   off.toBlob((blob) => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
@@ -20,7 +22,8 @@ export function downloadPNG(canvas, filenameBase, targetWidth, targetHeight) {
 }
 
 export function downloadSVG(composition, metadata, filenameBase, outputWidth, outputHeight) {
-  const svgText = generateSVG(composition, metadata, outputWidth, outputHeight);
+  const artSVG = generateSVG(composition, metadata, outputWidth, outputHeight);
+  const svgText = artSVG.replace(/<\/svg>\s*$/, `${watermarkSVG(composition.width, composition.height)}</svg>`);
   const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   triggerDownload(url, `${filenameBase}.svg`);

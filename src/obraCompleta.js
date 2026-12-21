@@ -1,7 +1,7 @@
 // Obra Completa — merge all station data into one combined artwork, preceded by a
 // "flashback" that replays how the visitor's input became the painting.
 // Reuses the same deterministic engine as the main kiosk app.
-import { fitCanvasToViewportExport, getLogicalSize } from './ui.js';
+import { fitCanvasToViewportExport, getLogicalSize, onCanvasResize } from './ui.js';
 import { analyzeBehavior, computeBehaviorProfile, computeSeed, mulberry32 } from './behaviorAnalysis.js';
 import { generatePalette, generateComposition } from './compositionService.js';
 import { renderComposition, animateBuildComposition } from './renderService.js';
@@ -243,6 +243,14 @@ function downloadSvg() {
 }
 
 // ---- wiring --------------------------------------------------------------
+// A resize (e.g. the browser's download bubble changing the layout) clears the canvas bitmap.
+// Redraw the finished painting so it never disappears; mid-flashback the flashback redraws it itself.
+onCanvasResize(() => {
+  if (!current || !current.composition || flashbackRunning) return;
+  if (resultPanel.classList.contains('hidden')) return;
+  revealArt({ animate: false });
+});
+
 downloadPngBtn.addEventListener('click', downloadPng);
 downloadSvgBtn.addEventListener('click', downloadSvg);
 replayBtn.addEventListener('click', runFlashback);

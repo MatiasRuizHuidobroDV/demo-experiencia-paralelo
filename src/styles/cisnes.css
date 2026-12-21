@@ -42,8 +42,9 @@
 
   .cisnes-side-right {
     right: 24px;
-    /* sits above the fixed volume control (bottom-right, ~46px tall) so they never overlap */
-    bottom: calc(1.5vw + 72px);
+    /* vertically centred on the right edge */
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
     flex-direction: column;
     align-items: stretch;

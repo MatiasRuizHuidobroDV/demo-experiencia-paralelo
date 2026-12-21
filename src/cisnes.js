@@ -104,9 +104,16 @@ document.addEventListener('keydown', (event) => {
 
 
 // ---- box reveal ----------------------------------------------------------
-// The sheet the visitor needs is in the box's red drawer: show that first.
+// The sheet the visitor needs is in the box's red drawer: show that first, with the
+// instructions for the sheet that follows.
 view.inert = true;
-showCajaReveal({ side: 'left' }).then(() => {
+showCajaReveal({
+  side: 'left',
+  notice: [
+    'Toma la hoja que está dentro de la caja y apóyala sobre la imagen, haciendo coincidir los bordes.',
+    'Muévela suavemente y observa qué aparece.'
+  ]
+}).then(() => {
   view.inert = false;
 });
 

@@ -58,6 +58,9 @@ let morseGestureArmed = false;
 let morsePlaying = false; // true from 'playing' until pause/ended/error; not `paused`, which a blocked play() can leave unreliable
 // Base level of the morse loop. The page-wide volume control (volumeControl.js) scales it.
 const MORSE_VOLUME = 0.5;
+const MORSE_START_DELAY_MS = 5000; // silence after the screen appears before the morse loop starts
+let morseStartTimer = null;
+let morseDelayDone = false; // gestures only retry the loop once the start delay has elapsed
 
 function getMorseAudio() {
   if (!morseAudio && typeof Audio === 'function') {
@@ -102,7 +105,23 @@ function armMorseGesture() {
 function onMorseRetry() {
   if (!active || active.settled) { disarmMorseGesture(); return; }
   if (document.visibilityState === 'hidden') return;
+  if (!morseDelayDone) return; // the scheduled start is still pending
   startMorse();
+}
+
+function scheduleMorseStart(delayMs) {
+  clearMorseStartTimer();
+  morseDelayDone = false;
+  morseStartTimer = window.setTimeout(() => {
+    morseStartTimer = null;
+    morseDelayDone = true;
+    startMorse();
+  }, delayMs);
+}
+
+function clearMorseStartTimer() {
+  if (morseStartTimer !== null) { window.clearTimeout(morseStartTimer); morseStartTimer = null; }
+  morseDelayDone = false;
 }
 
 function startMorse() {
@@ -120,6 +139,7 @@ function startMorse() {
 }
 
 function stopMorse() {
+  clearMorseStartTimer();
   disarmMorseGesture();
   stopMorseCue();
   morsePlaying = false;
@@ -467,7 +487,7 @@ export function showPasswordScreen(options = {}) {
     if (input) { input.value = ''; clearFeedback(input); }
 
     fadeInScreen(screen, fadeMs);
-    startMorse();
+    scheduleMorseStart(MORSE_START_DELAY_MS);
     startMorseCue();
     dispatchScreenEvent('password-screen-shown', { trigger });
 
