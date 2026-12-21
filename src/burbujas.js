@@ -19,11 +19,13 @@ const RECORD_THROTTLE_MS = 33;
 
 // Sizes are designed for 1920×1080 and scaled to the viewport.
 const DESIGN_WIDTH = 1920;
-const BUBBLE_DIAMETER = 154;
+const BUBBLE_DIAMETER = 126; // was 154
 const BASE_SPEED = 70; // px per second at design size: gentle drift
-const BLANK_COUNT = 4;
+const BLANK_COUNT = 40; // empty decoy bubbles per question (was 32)
 const POP_MS = 250;
 const GAP = 12; // minimum clear space between bubbles and walls
+const SIZE_MIN = 0.7; // each bubble is a random size between these multiples of BUBBLE_DIAMETER
+const SIZE_MAX = 1.35;
 const MAX_DT = 0.05; // seconds; avoids jumps after a background tab
 const AVOID_DISTANCE = 300; // design px: wrong bubbles steer away from the cursor inside this radius
 const AVOID_ACCEL = 900; // design px/s² pushing a wrong bubble away from the cursor
@@ -134,18 +136,27 @@ export function mount() {
 
   let W = 0;
   let H = 0;
-  let radius = 0;
+  let radius = 0; // radius of a bubble at size 1
+  let unit = 1; // viewport scale of the 1920×1080 design
   let speed = 0;
 
   function measure() {
     W = window.innerWidth;
     H = window.innerHeight;
     // Scale from the 1920×1080 design; the smaller side of a 16:9 frame decides.
-    const unit = Math.min(W, (H * 16) / 9) / DESIGN_WIDTH;
+    unit = Math.min(W, (H * 16) / 9) / DESIGN_WIDTH;
     const diameter = BUBBLE_DIAMETER * unit;
     radius = diameter / 2;
     speed = reducedMotion ? 0 : BASE_SPEED * unit;
     quizEl.style.setProperty('--bubble-d', `${diameter}px`);
+  }
+
+  // Each bubble gets its own size: --bubble-d is set on the element, and the CSS
+  // derives its width, height and text size from it.
+  function setBubbleSize(bubble, scale) {
+    bubble.scale = scale;
+    bubble.r = radius * scale;
+    bubble.el.style.setProperty('--bubble-d', `${bubble.r * 2}px`);
   }
 
   // Rectangles the bubbles bounce off: the question block.
@@ -177,7 +188,8 @@ export function mount() {
       el.setAttribute('aria-label', label);
     }
 
-    const bubble = { el, label, isBlank, x: 0, y: 0, vx: 0, vy: 0, r: radius, popping: false };
+    const bubble = { el, label, isBlank, x: 0, y: 0, vx: 0, vy: 0, r: 0, scale: 1, popping: false };
+    setBubbleSize(bubble, SIZE_MIN + Math.random() * (SIZE_MAX - SIZE_MIN));
     el.addEventListener('click', () => onBubbleClick(bubble));
     return bubble;
   }
@@ -187,13 +199,13 @@ export function mount() {
   }
 
   // Places a blank bubble where it overlaps neither another bubble nor a wall.
-  function findFreeSpot(existing, walls) {
+  function findFreeSpot(existing, walls, r) {
     let best = null;
     for (let attempt = 0; attempt < 300; attempt += 1) {
-      const x = radius + Math.random() * (W - radius * 2);
-      const y = radius + Math.random() * (H - radius * 2);
-      const clearOfBubbles = existing.every((b) => Math.hypot(b.x - x, b.y - y) >= radius * 2 + GAP);
-      const clearOfWalls = walls.every((rect) => !circleHitsRect(x, y, radius + GAP, rect));
+      const x = r + Math.random() * (W - r * 2);
+      const y = r + Math.random() * (H - r * 2);
+      const clearOfBubbles = existing.every((b) => Math.hypot(b.x - x, b.y - y) >= r + b.r + GAP);
+      const clearOfWalls = walls.every((rect) => !circleHitsRect(x, y, r + GAP, rect));
       if (clearOfBubbles && clearOfWalls) return { x, y };
       best = best || { x, y };
     }
@@ -220,8 +232,8 @@ export function mount() {
 
     question.answers.forEach((answer) => {
       const bubble = makeBubble(answer.label, answer.color, false);
-      bubble.x = clamp(answer.x * W, radius, W - radius);
-      bubble.y = clamp(answer.y * H, radius, H - radius);
+      bubble.x = clamp(answer.x * W, bubble.r, W - bubble.r);
+      bubble.y = clamp(answer.y * H, bubble.r, H - bubble.r);
       Object.assign(bubble, randomVelocity());
       bubbles.push(bubble);
     });
@@ -230,7 +242,7 @@ export function mount() {
     for (let k = 0; k < BLANK_COUNT; k += 1) {
       const colorName = BLANK_COLOR_ORDER[(index + k) % BLANK_COLOR_ORDER.length];
       const bubble = makeBubble('', colorName, true);
-      const spot = findFreeSpot(bubbles, walls);
+      const spot = findFreeSpot(bubbles, walls, bubble.r);
       bubble.x = spot.x;
       bubble.y = spot.y;
       Object.assign(bubble, randomVelocity());
@@ -282,11 +294,12 @@ export function mount() {
   }
 
   // ---- physics -------------------------------------------------------------
-  function bounceOffScreen(b) {
-    if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); }
-    if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); }
-    if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); }
-    if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy); }
+  // The screen edges wrap: a bubble that fully leaves one side re-enters from the opposite side.
+  function wrapAroundScreen(b) {
+    if (b.x < -b.r) b.x += W + 2 * b.r;
+    else if (b.x > W + b.r) b.x -= W + 2 * b.r;
+    if (b.y < -b.r) b.y += H + 2 * b.r;
+    else if (b.y > H + b.r) b.y -= H + 2 * b.r;
   }
 
   function bounceOffRect(b, rect) {
@@ -396,7 +409,7 @@ export function mount() {
       }
       bubbles.forEach((b) => {
         walls.forEach((rect) => bounceOffRect(b, rect));
-        bounceOffScreen(b);
+        wrapAroundScreen(b);
       });
     }
 
@@ -440,7 +453,7 @@ export function mount() {
   // ---- start ---------------------------------------------------------------
   function onResize() {
     measure();
-    bubbles.forEach((b) => { b.r = radius; });
+    bubbles.forEach((b) => setBubbleSize(b, b.scale));
   }
 
   document.addEventListener('mouseout', onMouseOut);
