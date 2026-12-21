@@ -10,6 +10,9 @@ const EXPERIENCIA_SLOT = getExperienceById('calle').slot;
 const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
 const COMPLETE_KEY = experienciaCompleteKey(EXPERIENCIA_SLOT);
 const NEXT_VIEW = 'menu';
+// The fanzine is one image of two stacked halves; the top half is printed upside down,
+// so each half is shown from the same image and the top one is turned 180° (see bubbles.css).
+const FANZINE_URL = new URL('./img/FANZINE NEGRO OSCURO.jpg.jpeg', import.meta.url).href;
 
 const MAX_RECORDED_EVENTS = 5000;
 const RECORD_THROTTLE_MS = 33;
@@ -411,6 +414,29 @@ export function mount() {
     rafId = requestAnimationFrame(frame);
   }
 
+  // ---- fanzine overlay -----------------------------------------------------
+  const fanzineBtn = document.getElementById('fanzineBtn');
+  const fanzineOverlay = document.getElementById('fanzineOverlay');
+  const fanzineClose = document.getElementById('fanzineClose');
+  const fanzineTop = fanzineOverlay.querySelector('.fanzine-half--top');
+  const fanzineBottom = fanzineOverlay.querySelector('.fanzine-half--bottom');
+  fanzineTop.style.backgroundImage = `url("${FANZINE_URL}")`;
+  fanzineBottom.style.backgroundImage = `url("${FANZINE_URL}")`;
+
+  function setFanzineOpen(open) {
+    fanzineOverlay.classList.toggle('hidden', !open);
+    fanzineBtn.setAttribute('aria-expanded', String(open));
+  }
+  function openFanzine() { setFanzineOpen(true); }
+  function closeFanzine() { setFanzineOpen(false); }
+  function onFanzineKey(event) {
+    if (event.key === 'Escape' && !fanzineOverlay.classList.contains('hidden')) closeFanzine();
+  }
+
+  fanzineBtn.addEventListener('click', openFanzine);
+  fanzineClose.addEventListener('click', closeFanzine);
+  document.addEventListener('keydown', onFanzineKey);
+
   // ---- start ---------------------------------------------------------------
   function onResize() {
     measure();
@@ -435,6 +461,7 @@ export function mount() {
     document.removeEventListener('mouseout', onMouseOut);
     document.removeEventListener('mousemove', onMouseMove);
     window.removeEventListener('resize', onResize);
+    document.removeEventListener('keydown', onFanzineKey);
     stopParticles();
   };
 }

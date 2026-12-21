@@ -214,4 +214,59 @@
   .bubble:disabled {
     pointer-events: none;
   }
+
+  /* ---- Fanzine (opened from the quiz) ----------------------------------- */
+  .fanzine-btn {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 5;
+    padding: 10px 20px;
+    font-family: var(--font-sans);
+    font-size: 0.95rem;
+  }
+
+  .fanzine-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 24px;
+    background: rgb(0 0 0 / 0.92);
+  }
+
+  /* The sheet keeps the image's 3:2 ratio and fits the viewport. */
+  .fanzine-sheet {
+    width: min(90vw, calc(90vh * 1.5));
+    aspect-ratio: 3 / 2;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Each half shows one half of the same image (background-size 100% 200%).
+     The top half is turned 180° in place, so its upside-down print reads upright. */
+  .fanzine-half {
+    flex: 1 1 50%;
+    min-height: 0;
+    background-repeat: no-repeat;
+    background-size: 100% 200%;
+  }
+
+  .fanzine-half--top {
+    background-position: 0 0;
+    transform: rotate(180deg);
+  }
+
+  .fanzine-half--bottom {
+    background-position: 0 100%;
+  }
+
+  button.fanzine-close {
+    padding: 10px 28px;
+    font-family: var(--font-sans);
+  }
 }

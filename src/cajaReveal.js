@@ -3,7 +3,7 @@
 // go first: it covers the top of the dovetail slots.
 //   right end: blue drawer, stays closed ("La calle entra en la casa")
 //   left end:  red drawer, slides open  ("Cisnes reflejando elefantes")
-//   top:       lid only, the small boxes rise out and open ("Papilla Estelar", cajaPapilla.js)
+//   top:       lid only, the small boxes rise out and open ("Experiencia Sensorial", cajaPapilla.js)
 //
 // The GLB files are not exported in assembled position, so the placement constants
 // below were measured from the meshes (units = the models' own units):

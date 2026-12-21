@@ -10,6 +10,12 @@ const EXPERIENCIA_SLOT = getExperienceById('papilla').slot;
 const DATA_KEY = experienciaDataKey(EXPERIENCIA_SLOT);
 const COMPLETE_KEY = experienciaCompleteKey(EXPERIENCIA_SLOT);
 const NEXT_VIEW = 'menu';
+const MIN_REVIEW_LENGTH = 75;
+const GUIDING_QUESTIONS = [
+  '¿Qué te pareció el aroma?',
+  '¿Probaste cada sabor por separado o todos juntos?',
+  '¿Te trajo algún recuerdo?',
+];
 
 export function mount() {
   const reviewInput = document.getElementById('reviewInput');
@@ -71,10 +77,18 @@ export function mount() {
   }
 
   submitBtn.addEventListener('click', () => {
-    if (!reviewInput.value.trim()) {
-      setStatus('Por favor escribe tu reseña antes de enviar.', 'rgba(231, 80, 59, 0.8)');
+    const reviewLength = reviewInput.value.trim().length;
+    if (reviewLength < MIN_REVIEW_LENGTH) {
+      statusMsg.style.whiteSpace = 'pre-line';
+      setStatus(
+        `Tu reseña necesita al menos ${MIN_REVIEW_LENGTH} caracteres (llevas ${reviewLength}). ` +
+          `Cuéntanos un poco más:\n` +
+          GUIDING_QUESTIONS.map((q) => `• ${q}`).join('\n'),
+        'rgba(231, 80, 59, 0.8)',
+      );
       return;
     }
+    statusMsg.style.whiteSpace = '';
 
     document.removeEventListener('keydown', handleKeyDown);
     submitBtn.disabled = true;

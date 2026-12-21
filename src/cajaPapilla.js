@@ -1,4 +1,4 @@
-// "Papilla Estelar" version of the box screen: the lid comes off, the two small boxes
+// "Experiencia Sensorial" version of the box screen: the lid comes off, the two small boxes
 // rise out, then the mint one opens to be smelled (cotton and scent) and the blue one
 // to be eaten (two red trays, small copies of the blue box).
 //

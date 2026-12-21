@@ -164,19 +164,27 @@
       <main class="bubbles-quiz" id="quiz">
         <h1 class="bubbles-question" id="quizQuestion" aria-live="polite"></h1>
       </main>
+      <button type="button" class="secondary fanzine-btn" id="fanzineBtn" aria-controls="fanzineOverlay" aria-expanded="false">Tengo un problema con mi fanzine</button>
+      <div class="fanzine-overlay hidden" id="fanzineOverlay" role="dialog" aria-modal="true" aria-label="Fanzine">
+        <div class="fanzine-sheet">
+          <div class="fanzine-half fanzine-half--top" aria-hidden="true"></div>
+          <div class="fanzine-half fanzine-half--bottom" aria-hidden="true"></div>
+        </div>
+        <button type="button" class="secondary fanzine-close" id="fanzineClose">Cerrar</button>
+      </div>
     </template>
 
-    <!-- Experiencia Culinaria: 3D box, then a review whose keystroke timing is recorded (src/experiencia2.js). -->
+    <!-- Experiencia Sensorial: 3D box, then a review whose keystroke timing is recorded (src/experiencia2.js). -->
     <template id="view-experiencia2" data-body-class="kiosk-page min-h-screen">
       <!-- the wrapper is `.relative` on purpose: experiencia2.js locks it (inert) while the 3D box opens -->
       <main class="relative z-[2] flex w-[min(680px,100%)] flex-col items-center text-center">
-        <h1 class="text-[clamp(1.6rem,3vw,2.4rem)] tracking-[-0.03em] text-text">Experiencia Culinaria</h1>
+        <h1 class="text-[clamp(1.6rem,3vw,2.4rem)] tracking-[-0.03em] text-text">Experiencia Sensorial</h1>
 
         <div class="mt-10 w-full text-left">
           <textarea
             id="reviewInput"
             class="min-h-[200px] w-full resize-y rounded-[var(--radius-panel)] border border-border-strong bg-surface-soft p-4 text-base leading-[1.7] text-text outline-none transition-[border-color] duration-200 placeholder:text-white/30 focus:border-accent"
-            placeholder="Escribe aquí tu opinión sobre la experiencia culinaria... El sabor, los ingredientes, el maridaje, el ambiente..."
+            placeholder="Escribe aquí tu opinión sobre la experiencia sensorial...El sabor, los ingredientes, el maridaje, el ambiente..."
             maxlength="2000"
           ></textarea>
           <div class="mt-1.5 text-right text-[0.8rem] text-white/45"><span id="charCount">0</span> / 2000</div>
